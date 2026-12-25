@@ -1,0 +1,34 @@
+# Local SDK & machine-specific paths
+local.properties
+
+# Gradle & build outputs
+.gradle/
+build/
+app/build/
+captures/
+.cxx/
+.externalNativeBuild/
+
+# Binaries & packages
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.log
+
+# IDE & OS metadata
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Signing & environment secrets
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+
+# Preview artifacts
+build/compose-preview/

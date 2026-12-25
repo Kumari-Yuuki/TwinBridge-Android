@@ -1,0 +1,41 @@
+name: Bug Report
+description: Report a connection, input, IMU, battery, or UI issue in TwinBridge
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Android Device & OS Version
+      placeholder: e.g., vivo X Fold 5 / OriginOS (Android 15)
+    validations:
+      required: true
+  - type: input
+    id: controller
+    attributes:
+      label: Controller Model & Protocol Mode
+      placeholder: e.g., Switch 2 Joy-Con 2 (Report 0x05) or compatible third-party (0x07/0x08)
+    validations:
+      required: true
+  - type: dropdown
+    id: shizuku
+    attributes:
+      label: Output Mode / Shizuku Status
+      options:
+        - Shizuku Virtual Gamepad (Xbox /dev/uhid)
+        - Shizuku Touch Mapping
+        - DSU Motion Only (127.0.0.1:26760)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: Describe the exact steps and expected vs actual behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Diagnostics Logs (from Diagnostics tab)
+      render: text
