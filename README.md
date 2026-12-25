@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/icon.png" alt="TwinBridge Icon" width="112" height="112" />
+<img src="https://cdn.jsdelivr.net/gh/Kumari-Yuuki/TwinBridge-Android@main/docs/assets/icon.png" alt="TwinBridge Icon" width="112" height="112" />
 
 # TwinBridge
 
@@ -10,7 +10,7 @@
   <b>简体中文</b> &nbsp;|&nbsp; <a href="README.en.md">English</a>
 </p>
 
-通过蓝牙 LE（BLE）原生直连兼容的 **Switch 2 Joy-Con 2（L/R）** 及第三方分体手柄（如 **NYXI Hyperion 3 Ultra**），<br />
+通过蓝牙 LE（BLE）原生直连兼容的 **Switch 2 Joy-Con 2（L/R）** 及第三方分体手柄（如 **NYXI霓汐星磁Ultra**），<br />
 将其桥接为系统内核级 **Xbox 无线手柄（`/dev/uhid`）**、**多点触屏映射**与 **DSU 六轴体感服务器**。
 
 [![Release](https://img.shields.io/badge/release-v2.0.0-00C8F8?style=flat-square&labelColor=0F172A)](../../releases)
@@ -69,21 +69,21 @@
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/assets/preview_folded_dark.webp" alt="外屏 · Apple 液态玻璃 · 深色通透" width="260" /><br />
+      <img src="https://cdn.jsdelivr.net/gh/Kumari-Yuuki/TwinBridge-Android@main/docs/assets/preview_folded_dark.webp" alt="外屏 · Apple 液态玻璃 · 深色通透" width="260" /><br />
       <sub><b>外屏折叠态</b> · Apple 液态玻璃（深色 / 通透 Clear）</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/preview_folded_light_skin.webp" alt="外屏 · 外观与皮肤 · 浅色通透" width="260" /><br />
+      <img src="https://cdn.jsdelivr.net/gh/Kumari-Yuuki/TwinBridge-Android@main/docs/assets/preview_folded_light_skin.webp" alt="外屏 · 外观与皮肤 · 浅色通透" width="260" /><br />
       <sub><b>外观与皮肤页</b> · Apple 液态玻璃（浅色 / 通透 Clear）</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/assets/preview_unfolded_glass.webp" alt="内屏展开态 · Apple 液态玻璃" width="400" /><br />
+      <img src="https://cdn.jsdelivr.net/gh/Kumari-Yuuki/TwinBridge-Android@main/docs/assets/preview_unfolded_glass.webp" alt="内屏展开态 · Apple 液态玻璃" width="400" /><br />
       <sub><b>折叠屏展开态</b> · 悬浮玻璃侧栏（深色 / 通透 Clear）</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/preview_unfolded_steam.webp" alt="内屏展开态 · Steam 经典" width="400" /><br />
+      <img src="https://cdn.jsdelivr.net/gh/Kumari-Yuuki/TwinBridge-Android@main/docs/assets/preview_unfolded_steam.webp" alt="内屏展开态 · Steam 经典" width="400" /><br />
       <sub><b>折叠屏展开态</b> · Steam 经典风格（深色停靠侧栏）</sub>
     </td>
   </tr>
@@ -205,7 +205,7 @@ TwinBridge-Android/
 ## ⚖️ 免责声明与商标声明
 
 1. **无关联声明**：**TwinBridge** 为**独立开发的社区开源互操作性工具**，与 **任天堂株式会社（Nintendo Co., Ltd.）**、**星磁（NYXI）**、**Valve Corporation（Steam）**、**Apple Inc.**、**Microsoft Corporation（Xbox）** 及 **vivo** 均**无任何隶属、合作、授权、赞助、背书或官方关联**。
-2. **商标归属**：文档、界面及代码中出现的 `Nintendo`、`Switch`、`Joy-Con`、`NYXI`、`Hyperion`、`Steam`、`Xbox`、`Apple`、`Android`、`Shizuku` 等名称与商标均归其各自权利人所有，仅用于客观描述硬件/软件兼容性与互操作性识别。
+2. **商标归属**：文档、界面及代码中出现的 `Nintendo`、`Switch`、`Joy-Con`、`NYXI`、`霓汐星磁`、`Hyperion`、`Steam`、`Xbox`、`Apple`、`Android`、`Shizuku` 等名称与商标均归其各自权利人所有，仅用于客观描述硬件/软件兼容性与互操作性识别。
 3. **仅限合法个人互操作性研究**：本项目旨在帮助用户在其合法拥有的硬件设备上实现个人互操作性、无障碍访问及学习研究。仓库**不包含、不提取、不分发**任何厂商的专有固件、加密密钥、受版权保护的美术/音频资产或闭源二进制文件。
 4. **按“原样”提供，风险自负**：依据 GNU GPL v3.0 第 15–16 条，本软件按 **“原样（AS IS）”** 提供，不作任何明示或暗示的担保（包括适销性、特定用途适用性及不侵权担保）。因使用本软件（包括但不限于 BLE 连接、Shizuku 特权调用、虚拟设备注册、第三方游戏或联机平台反作弊条款等）导致的任何硬件异常、数据损失、账号受限或其他直接/间接损害，作者与贡献者概不承担责任。请在遵守当地法律法规及目标软件服务条款的前提下使用。
 
