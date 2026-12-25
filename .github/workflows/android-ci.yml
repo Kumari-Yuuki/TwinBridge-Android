@@ -6,6 +6,13 @@ on:
     tags: [ "v*" ]
   pull_request:
     branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional existing or new release tag (e.g. v2.0.0) to attach the signed Release APK"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -27,6 +34,18 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Resolve release tag
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "RELEASE_TAG=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+          elif [ -n "${INPUT_TAG}" ]; then
+            echo "RELEASE_TAG=${INPUT_TAG}" >> "$GITHUB_ENV"
+          else
+            echo "RELEASE_TAG=" >> "$GITHUB_ENV"
+          fi
+
       - name: Decode optional release keystore
         env:
           KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
@@ -34,6 +53,7 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "Release keystore decoded for signed build."
           else
             echo "No release keystore secret configured; building unsigned release APK."
           fi
@@ -45,17 +65,48 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew testDebugUnitTest assembleDebug assembleRelease --no-daemon
 
-      - name: Upload Debug APK
+      - name: Verify signature and package Release APK
+        run: |
+          mkdir -p dist
+          SHORT_SHA="${GITHUB_SHA::7}"
+          TAG_LABEL="${RELEASE_TAG:-main-${SHORT_SHA}}"
+          SIGNED_APK="app/build/outputs/apk/release/app-release.apk"
+          UNSIGNED_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+
+          if [ -f "$SIGNED_APK" ]; then
+            SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+            APKSIGNER="$(find "$SDK_ROOT/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -n 1)"
+            if [ -z "$APKSIGNER" ]; then
+              echo "::error::apksigner not found under $SDK_ROOT/build-tools"
+              exit 1
+            fi
+            "$APKSIGNER" verify --verbose --print-certs "$SIGNED_APK"
+            OUT_APK="dist/TwinBridge-Android-${TAG_LABEL}-release.apk"
+            cp "$SIGNED_APK" "$OUT_APK"
+            (cd dist && sha256sum "$(basename "$OUT_APK")" > "$(basename "$OUT_APK").sha256")
+            echo "Packaged signed Release APK: $OUT_APK"
+            ls -lh dist/
+          elif [ -n "$RELEASE_TAG" ]; then
+            echo "::error::Refusing to publish an unsigned APK for release tag $RELEASE_TAG. Configure signing secrets first."
+            exit 1
+          elif [ -f "$UNSIGNED_APK" ]; then
+            cp "$UNSIGNED_APK" "dist/TwinBridge-Android-${TAG_LABEL}-release-unsigned.apk"
+          else
+            echo "::error::No release APK found!"
+            exit 1
+          fi
+
+      - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: TwinBridge-debug-apk
           path: app/build/outputs/apk/debug/*.apk
 
-      - name: Upload Release APK
+      - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: TwinBridge-release-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: dist/*
 
       - name: Upload test results
         if: always()
@@ -64,10 +115,14 @@ jobs:
           name: unit-test-results
           path: app/build/test-results/testDebugUnitTest/
 
-      - name: Attach APKs to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Attach signed Release APK to GitHub Release
+        if: env.RELEASE_TAG != ''
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/release/*.apk
+          tag_name: ${{ env.RELEASE_TAG }}
+          files: dist/TwinBridge-Android-*-release.apk*
+          generate_release_notes: true
+
+      - name: Cleanup temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
