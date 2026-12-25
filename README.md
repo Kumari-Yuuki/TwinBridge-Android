@@ -69,21 +69,21 @@
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/assets/preview_folded_dark.png" alt="外屏 · Apple 液态玻璃 · 深色通透" width="260" /><br />
+      <img src="docs/assets/preview_folded_dark.webp" alt="外屏 · Apple 液态玻璃 · 深色通透" width="260" /><br />
       <sub><b>外屏折叠态</b> · Apple 液态玻璃（深色 / 通透 Clear）</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/preview_folded_light_skin.png" alt="外屏 · 外观与皮肤 · 浅色通透" width="260" /><br />
+      <img src="docs/assets/preview_folded_light_skin.webp" alt="外屏 · 外观与皮肤 · 浅色通透" width="260" /><br />
       <sub><b>外观与皮肤页</b> · Apple 液态玻璃（浅色 / 通透 Clear）</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/assets/preview_unfolded_glass.png" alt="内屏展开态 · Apple 液态玻璃" width="400" /><br />
+      <img src="docs/assets/preview_unfolded_glass.webp" alt="内屏展开态 · Apple 液态玻璃" width="400" /><br />
       <sub><b>折叠屏展开态</b> · 悬浮玻璃侧栏（深色 / 通透 Clear）</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/preview_unfolded_steam.png" alt="内屏展开态 · Steam 经典" width="400" /><br />
+      <img src="docs/assets/preview_unfolded_steam.webp" alt="内屏展开态 · Steam 经典" width="400" /><br />
       <sub><b>折叠屏展开态</b> · Steam 经典风格（深色停靠侧栏）</sub>
     </td>
   </tr>

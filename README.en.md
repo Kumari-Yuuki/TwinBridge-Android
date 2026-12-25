@@ -69,21 +69,21 @@ bridging them to a kernel-level virtual **Xbox Wireless Controller (`/dev/uhid`)
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/assets/preview_folded_dark.png" alt="Folded Liquid Glass Dark Clear" width="260" /><br />
+      <img src="docs/assets/preview_folded_dark.webp" alt="Folded Liquid Glass Dark Clear" width="260" /><br />
       <sub><b>Folded Phone</b> · Liquid Glass (Dark / Clear)</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/preview_folded_light_skin.png" alt="Folded Appearance Light Clear" width="260" /><br />
+      <img src="docs/assets/preview_folded_light_skin.webp" alt="Folded Appearance Light Clear" width="260" /><br />
       <sub><b>Appearance Tab</b> · Liquid Glass (Light / Clear)</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/assets/preview_unfolded_glass.png" alt="Unfolded Liquid Glass Dark Clear" width="400" /><br />
+      <img src="docs/assets/preview_unfolded_glass.webp" alt="Unfolded Liquid Glass Dark Clear" width="400" /><br />
       <sub><b>Unfolded Foldable</b> · Floating Glass Rail (Dark / Clear)</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/preview_unfolded_steam.png" alt="Unfolded Steam Classic Dark" width="400" /><br />
+      <img src="docs/assets/preview_unfolded_steam.webp" alt="Unfolded Steam Classic Dark" width="400" /><br />
       <sub><b>Unfolded Foldable</b> · Steam Classic (Docked Rail)</sub>
     </td>
   </tr>
