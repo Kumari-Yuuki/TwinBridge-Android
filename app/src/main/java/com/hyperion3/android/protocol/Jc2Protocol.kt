@@ -213,9 +213,9 @@ object Jc2Parser {
 
     fun decodePowerByte(powerByte: Byte): Pair<Int, Boolean> {
         val power = powerByte.toInt() and 0xFF
-        val charging = (power and 0x02) != 0
-        val level = min(9, (power ushr 2) and 0x0F)
-        val pct = min(100, (level * 100.0 / 9.0).roundToInt())
+        val charging = (power and 0x03) != 0
+        val level = (power ushr 2) and 0x0F
+        val pct = min(100, (level * 100 + 4) / 8)
         return pct to charging
     }
 

@@ -11,6 +11,7 @@ interface IInputInjector {
     boolean isVirtualGamepadActive();
     String getLastError();
     void updateVirtualGamepad(int hidButtons, boolean selectPressed, float lx, float ly, float rx, float ry, float lt, float rt, int hatCode);
+    int updateVirtualGamepadAndPollRumble(int hidButtons, boolean selectPressed, float lx, float ly, float rx, float ry, float lt, float rt, int hatCode, boolean pollRumble);
     int pollRumble();
     void destroy();
 }

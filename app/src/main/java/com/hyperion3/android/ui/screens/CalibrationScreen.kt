@@ -70,7 +70,7 @@ fun CalibrationRumbleScreen(
             Spacer(Modifier.height(6.dp))
             Button(
                 onClick = onRecalibrateSticks,
-                shape = RoundedCornerShape(if (style.isGlass) 13.dp else 9.dp),
+                shape = RoundedCornerShape(if (style.isGlass) 13.dp else 2.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = style.primary),
             ) {
                 Text("重新捕获静止中心", color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -93,7 +93,7 @@ fun CalibrationRumbleScreen(
                         selected = selected,
                         onClick = { onUpdateConfig { copy(activeProfileId = p.id) } },
                         label = { Text(p.name, fontSize = 12.5.sp) },
-                        shape = RoundedCornerShape(if (style.isGlass) 12.dp else 8.dp),
+                        shape = RoundedCornerShape(if (style.isGlass) 12.dp else 2.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = style.bgInset,
                             labelColor = style.textPrimary,
@@ -155,7 +155,7 @@ fun CalibrationRumbleScreen(
                     OutlinedButton(
                         onClick = { onRumbleTest(kind) },
                         border = BorderStroke(1.dp, style.border),
-                        shape = RoundedCornerShape(if (style.isGlass) 12.dp else 9.dp),
+                        shape = RoundedCornerShape(if (style.isGlass) 12.dp else 2.dp),
                     ) {
                         Text(
                             text = label,

@@ -32,6 +32,7 @@ class OutputRouter(
         charging: Boolean,
         timestampUs: Long,
     ) -> Unit,
+    private val uhidDispatch: ((packed: XboxHidState, pollRumble: Boolean) -> Int)? = null,
 ) {
     fun onModeChanged(nextMode: OutputMode) {
         if (nextMode != OutputMode.SHIZUKU_TOUCH) {
@@ -81,7 +82,31 @@ class OutputRouter(
                 )
             }
             OutputMode.SHIZUKU_GAMEPAD -> {
-                if (uhidActiveProvider()) {
+                if (uhidDispatch != null) {
+                    val packed = GamepadKeyEngine.packXboxHidState(
+                        buttons = buttons,
+                        lx = lx,
+                        ly = ly,
+                        rx = rx,
+                        ry = ry,
+                        nintendoLayout = config.nintendoLayout,
+                        leftStickAsDpad = config.leftStickAsDpad,
+                    )
+                    val res = uhidDispatch.invoke(packed, config.enableRumble)
+                    if (res == -2) {
+                        gamepadEngine.update(
+                            buttons = buttons,
+                            lx = lx,
+                            ly = ly,
+                            rx = rx,
+                            ry = ry,
+                            nintendoLayout = config.nintendoLayout,
+                            leftStickAsDpad = config.leftStickAsDpad,
+                        )
+                    } else if (config.enableRumble && res >= 0) {
+                        forwardRumbleCue(res)
+                    }
+                } else if (uhidActiveProvider()) {
                     val packed = GamepadKeyEngine.packXboxHidState(
                         buttons = buttons,
                         lx = lx,

@@ -1,8 +1,11 @@
 package com.hyperion3.android.ui.navigation
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,9 +37,6 @@ import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -182,23 +182,89 @@ fun SteamBottomBar(
     onSelect: (Int) -> Unit,
 ) {
     val style = LocalHyperionStyle.current
-    Column(modifier = Modifier.fillMaxWidth()) {
+    val animatedIndex by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = tween(durationMillis = 175, easing = FastOutSlowInEasing),
+        label = "steamBottomGlide",
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(style.navChromeFill)
+            .navigationBarsPadding(),
+    ) {
         HorizontalDivider(thickness = 1.dp, color = style.separator)
-        NavigationBar(containerColor = style.navChromeFill) {
-            items.forEachIndexed { idx, item ->
-                NavigationBarItem(
-                    selected = selectedIndex == idx,
-                    onClick = { onSelect(idx) },
-                    icon = { Icon(item.icon, contentDescription = item.wideTitle) },
-                    label = { Text(item.shortTitle, fontSize = 11.sp, maxLines = 1) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = style.primaryLight,
-                        selectedTextColor = if (style.isDark) style.primaryLight else style.primary,
-                        indicatorColor = style.primarySoft,
-                        unselectedIconColor = style.textSecondary,
-                        unselectedTextColor = style.textSecondary,
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp),
+        ) {
+            val count = items.size.coerceAtLeast(1)
+            val segWidth = maxWidth / count
+
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            x = (segWidth.toPx() * animatedIndex).roundToInt(),
+                            y = 0,
+                        )
+                    }
+                    .width(segWidth)
+                    .fillMaxHeight()
+                    .background(
+                        brush = Brush.verticalGradient(
+                            listOf(style.navActiveFillTop, style.navActiveFillBottom),
+                        ),
                     ),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(style.primary),
                 )
+            }
+
+            Row(modifier = Modifier.fillMaxSize()) {
+                items.forEachIndexed { idx, item ->
+                    val selected = idx == selectedIndex
+                    val interaction = remember { MutableInteractionSource() }
+                    val fg by animateColorAsState(
+                        targetValue = if (selected) style.navActiveText else style.textSecondary,
+                        animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                        label = "steamBottomFg",
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = null,
+                            ) { onSelect(idx) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.wideTitle,
+                                tint = fg,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = item.shortTitle,
+                                color = fg,
+                                fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -381,27 +447,36 @@ fun SteamSideRail(
 ) {
     val style = LocalHyperionStyle.current
     val railWidth = if (expanded) 196.dp else 88.dp
+    val itemHeight = if (expanded) 44.dp else 54.dp
+    val itemSpacing = 2.dp
+    val density = LocalDensity.current
+    val stepPx = with(density) { (itemHeight + itemSpacing).toPx() }
+    val animatedIndex by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = tween(durationMillis = 175, easing = FastOutSlowInEasing),
+        label = "steamSideGlide",
+    )
+
     Row(modifier = Modifier.fillMaxHeight()) {
         Column(
             modifier = Modifier
                 .width(railWidth)
                 .fillMaxHeight()
                 .background(style.navChromeFill)
-                .padding(horizontal = 8.dp, vertical = 14.dp),
+                .padding(vertical = 14.dp),
             horizontalAlignment = if (expanded) Alignment.Start else Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = if (expanded) 6.dp else 0.dp, vertical = 8.dp),
+                    .padding(horizontal = if (expanded) 14.dp else 0.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = if (expanded) Arrangement.Start else Arrangement.Center,
             ) {
                 Box(
                     modifier = Modifier
                         .size(36.dp)
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(RoundedCornerShape(2.dp))
                         .background(style.primary),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -424,57 +499,78 @@ fun SteamSideRail(
                     }
                 }
             }
-            Spacer(Modifier.height(6.dp))
-            items.forEachIndexed { idx, item ->
-                val selected = idx == selectedIndex
-                val rowShape = RoundedCornerShape(9.dp)
-                val fg = if (selected) style.navActiveText else style.textSecondary
+            Spacer(Modifier.height(10.dp))
+            Box(modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier
+                        .offset { IntOffset(x = 0, y = (stepPx * animatedIndex).roundToInt()) }
                         .fillMaxWidth()
-                        .height(if (expanded) 44.dp else 54.dp)
-                        .clip(rowShape)
-                        .then(
-                            if (selected) {
-                                Modifier
-                                    .background(
-                                        brush = Brush.horizontalGradient(
-                                            listOf(style.navActiveFillTop, style.navActiveFillBottom),
-                                        ),
-                                        shape = rowShape,
-                                    )
-                                    .border(1.dp, style.navActiveBorder, rowShape)
-                            } else Modifier
-                        )
-                        .clickable { onSelect(idx) }
-                        .padding(horizontal = if (expanded) 12.dp else 4.dp),
-                    contentAlignment = if (expanded) Alignment.CenterStart else Alignment.Center,
+                        .height(itemHeight)
+                        .background(
+                            brush = Brush.horizontalGradient(
+                                listOf(style.navActiveFillTop, style.navActiveFillBottom),
+                            ),
+                        ),
                 ) {
-                    if (expanded) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .width(3.dp)
+                            .fillMaxHeight()
+                            .background(style.primary),
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(itemSpacing),
+                ) {
+                    items.forEachIndexed { idx, item ->
+                        val selected = idx == selectedIndex
+                        val interaction = remember { MutableInteractionSource() }
+                        val fg by animateColorAsState(
+                            targetValue = if (selected) style.navActiveText else style.textSecondary,
+                            animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                            label = "steamSideFg",
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(itemHeight)
+                                .clickable(
+                                    interactionSource = interaction,
+                                    indication = null,
+                                ) { onSelect(idx) }
+                                .padding(horizontal = if (expanded) 16.dp else 4.dp),
+                            contentAlignment = if (expanded) Alignment.CenterStart else Alignment.Center,
                         ) {
-                            Icon(item.icon, contentDescription = item.wideTitle, tint = fg, modifier = Modifier.size(19.dp))
-                            Text(
-                                text = item.wideTitle,
-                                color = fg,
-                                fontSize = 13.sp,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                maxLines = 1,
-                            )
-                        }
-                    } else {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(item.icon, contentDescription = item.wideTitle, tint = fg, modifier = Modifier.size(21.dp))
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = item.shortTitle,
-                                color = fg,
-                                fontSize = 10.5.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                            )
+                            if (expanded) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(item.icon, contentDescription = item.wideTitle, tint = fg, modifier = Modifier.size(19.dp))
+                                    Text(
+                                        text = item.wideTitle,
+                                        color = fg,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1,
+                                    )
+                                }
+                            } else {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(item.icon, contentDescription = item.wideTitle, tint = fg, modifier = Modifier.size(21.dp))
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = item.shortTitle,
+                                        color = fg,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -544,7 +640,7 @@ fun HeaderBanner(
                     uiState.serviceRunning -> "等待唤醒"
                     else -> "未启动"
                 }
-                val badgeShape = RoundedCornerShape(16.dp)
+                val badgeShape = RoundedCornerShape(if (style.isGlass) 16.dp else 2.dp)
                 Box(
                     modifier = Modifier
                         .background(statusColor.copy(alpha = 0.14f), badgeShape)
@@ -580,7 +676,7 @@ fun HeaderBanner(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val toggleShape = RoundedCornerShape(10.dp)
+                    val toggleShape = RoundedCornerShape(if (style.isGlass) 10.dp else 2.dp)
                     Box(
                         modifier = Modifier
                             .size(32.dp)

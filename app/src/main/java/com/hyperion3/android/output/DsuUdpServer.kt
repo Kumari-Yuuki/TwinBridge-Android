@@ -24,10 +24,16 @@ class DsuUdpServer(
     private val onLog: (String) -> Unit = {},
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile
     private var socket: DatagramSocket? = null
     private var recvJob: Job? = null
     private val subscribers = ConcurrentHashMap<SocketAddress, Long>()
     private val packetCounter = AtomicInteger(0)
+    private val sendLock = Any()
+    private val padBuf = ByteArray(100)
+    private val padBb: ByteBuffer = ByteBuffer.wrap(padBuf).order(ByteOrder.LITTLE_ENDIAN)
+    private val padCrc = CRC32()
+    private val padPkt = DatagramPacket(padBuf, padBuf.size)
 
     @Volatile
     private var running = false
@@ -36,8 +42,9 @@ class DsuUdpServer(
         if (running) return
         running = true
         recvJob = scope.launch {
+            var sock: DatagramSocket? = null
             try {
-                val sock = DatagramSocket(port, InetAddress.getByName("127.0.0.1"))
+                sock = DatagramSocket(port, InetAddress.getByName("127.0.0.1"))
                 sock.soTimeout = 1000
                 socket = sock
                 onLog("[DSU] UDP 服务已监听 127.0.0.1:$port")
@@ -53,9 +60,11 @@ class DsuUdpServer(
             } catch (t: Throwable) {
                 onLog("[DSU] UDP 服务错误: ${t.message}")
             } finally {
-                socket?.close()
-                socket = null
-                running = false
+                if (sock != null && socket === sock) {
+                    socket = null
+                    running = false
+                }
+                runCatching { sock?.close() }
             }
         }
     }
@@ -142,29 +151,36 @@ class DsuUdpServer(
         if (!running || subscribers.isEmpty()) return
 
         val nowMs = System.currentTimeMillis()
-        val pktBytes = buildPadDataPacket(
-            connected = connected,
-            packetNumber = packetCounter.incrementAndGet(),
-            buttons = buttons,
-            lx = lx,
-            ly = ly,
-            rx = rx,
-            ry = ry,
-            imu = imu,
-            batteryPct = batteryPct,
-            charging = charging,
-            timestampUs = timestampUs,
-        )
-        val it = subscribers.entries.iterator()
-        while (it.hasNext()) {
-            val (remote, expiry) = it.next()
-            if (expiry < nowMs) {
-                it.remove()
-                continue
-            }
-            try {
-                sock.send(DatagramPacket(pktBytes, pktBytes.size, remote))
-            } catch (_: Throwable) {
+        val pktNum = packetCounter.incrementAndGet()
+        synchronized(sendLock) {
+            fillPadDataPacket(
+                buf = padBuf,
+                bb = padBb,
+                crc = padCrc,
+                connected = connected,
+                packetNumber = pktNum,
+                buttons = buttons,
+                lx = lx,
+                ly = ly,
+                rx = rx,
+                ry = ry,
+                imu = imu,
+                batteryPct = batteryPct,
+                charging = charging,
+                timestampUs = timestampUs,
+            )
+            val it = subscribers.entries.iterator()
+            while (it.hasNext()) {
+                val (remote, expiry) = it.next()
+                if (expiry < nowMs) {
+                    it.remove()
+                    continue
+                }
+                try {
+                    padPkt.socketAddress = remote
+                    sock.send(padPkt)
+                } catch (_: Throwable) {
+                }
             }
         }
     }
@@ -196,7 +212,10 @@ class DsuUdpServer(
             return buf
         }
 
-        fun buildPadDataPacket(
+        private fun fillPadDataPacket(
+            buf: ByteArray,
+            bb: ByteBuffer,
+            crc: CRC32,
             connected: Boolean,
             packetNumber: Int,
             buttons: Int,
@@ -208,7 +227,17 @@ class DsuUdpServer(
             batteryPct: Int,
             charging: Boolean,
             timestampUs: Long,
-        ): ByteArray = buildHeaderedPacket(0x100002, 80) { bb ->
+        ) {
+            buf[0] = 'D'.code.toByte()
+            buf[1] = 'S'.code.toByte()
+            buf[2] = 'U'.code.toByte()
+            buf[3] = 'S'.code.toByte()
+            bb.putShort(4, PROTOCOL_VERSION.toShort())
+            bb.putShort(6, 84.toShort())
+            bb.putInt(8, 0)
+            bb.putInt(12, SERVER_ID)
+            bb.putInt(16, 0x100002)
+            bb.position(20)
             bb.put(0.toByte()) // slot 0
             bb.put(if (connected) 2.toByte() else 0.toByte())
             bb.put(2.toByte()) // model: full gyro DS4
@@ -281,6 +310,29 @@ class DsuUdpServer(
             bb.putFloat(imu.gx / 16.384f)
             bb.putFloat(imu.gy / 16.384f)
             bb.putFloat(imu.gz / 16.384f)
+
+            crc.reset()
+            crc.update(buf)
+            bb.putInt(8, crc.value.toInt())
+        }
+
+        fun buildPadDataPacket(
+            connected: Boolean,
+            packetNumber: Int,
+            buttons: Int,
+            lx: Float,
+            ly: Float,
+            rx: Float,
+            ry: Float,
+            imu: ImuRaw,
+            batteryPct: Int,
+            charging: Boolean,
+            timestampUs: Long,
+        ): ByteArray {
+            val buf = ByteArray(100)
+            val bb = ByteBuffer.wrap(buf).order(ByteOrder.LITTLE_ENDIAN)
+            fillPadDataPacket(buf, bb, CRC32(), connected, packetNumber, buttons, lx, ly, rx, ry, imu, batteryPct, charging, timestampUs)
+            return buf
         }
     }
 }

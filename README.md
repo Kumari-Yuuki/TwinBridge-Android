@@ -13,14 +13,14 @@
 通过蓝牙 LE（BLE）原生直连兼容的 **Switch 2 Joy-Con 2（L/R）** 及第三方分体手柄（如 **NYXI霓汐星磁Ultra**），<br />
 将其桥接为系统内核级 **Xbox 无线手柄（`/dev/uhid`）**、**多点触屏映射**与 **DSU 六轴体感服务器**。
 
-[![Release](https://img.shields.io/badge/release-v2.0.0-00C8F8?style=flat-square&labelColor=0F172A)](../../releases)
+[![Release](https://img.shields.io/badge/release-v2.1.0-00C8F8?style=flat-square&labelColor=0F172A)](../../releases)
 [![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-30D158?style=flat-square&labelColor=0F172A)](LICENSE)
 [![Android](https://img.shields.io/badge/Android-12%2B%20(API%2031)-3DDC84?style=flat-square&labelColor=0F172A)](app/build.gradle.kts)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&labelColor=0F172A)](gradle/libs.versions.toml)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=flat-square&labelColor=0F172A)](app/src/main/java/com/hyperion3/android/ui/)
 [![Shizuku](https://img.shields.io/badge/Privilege-Shizuku%20免%20Root-FF5252?style=flat-square&labelColor=0F172A)](https://shizuku.rikka.app/)
 
-[核心特性](#-核心特性) · [输出模式](#-输出模式对比) · [界面预览](#-界面预览) · [快速上手](#-快速上手) · [系统架构](#-系统架构) · [构建测试](#-从源码构建与测试) · [免责声明](#-免责声明与商标声明)
+[核心特性](#-核心特性) · [输出模式](#-输出模式对比) · [界面预览](#-界面预览) · [快速上手](#-快速上手) · [系统架构](#-系统架构) · [构建测试](#-从源码构建与测试) · [支持项目](#sponsor) · [免责声明](#-免责声明与商标声明)
 
 </div>
 
@@ -34,7 +34,7 @@
 - **双协议自动握手（BLE 原生直连）**
   - 优先协商 `Report 0x05`（逐条校验 `cmdId + subId` ACK，收到 `00000000` 拒绝时自动重试，特征掩码 `0x37`），未响应时自动回退至 `Report 0x07 / 0x08` 协议，并同步支持光学鼠标位移字段解析。
 - **真实电量校准 & 体感自愈**
-  - **电量修复**：连接后及每 90 秒短暂订阅 `0x000E`（`NOTIFY`）读取固件 `Power Info` 字节（0–9 档位映射），解决 `Report 0x05` 电压换算误显 `0%` 的问题。
+  - **电量修复**：连接后及每 90 秒短暂订阅 `0x000E`（`NOTIFY`）读取固件 `Power Info` 字节（0–8 档位映射与充电状态），解决 `Report 0x05` 电压换算误显 `0%` 的问题。
   - **IMU 自愈**：过滤全零 IMU 帧避免误判就绪，内置看门狗在未激活时自动重发 `0x0C (0x37)` 使能指令，保障六轴体感稳定输出。
 - **免 Root 全场景输出**
   - 依托 **Shizuku** 提供内核级 `/dev/uhid` 虚拟 Xbox 无线手柄（`045E:02FD`）与原生多点触屏注入（支持右摇杆无限视角回中与折叠屏内外屏预设）。
@@ -98,7 +98,7 @@
 - （可选）[Shizuku](https://shizuku.rikka.app/)（无线调试免 Root 启动，用于虚拟 Xbox 手柄与触屏映射）
 
 ### 2. 安装与连接步骤
-1. 从 GitHub Releases 下载并安装最新 APK（`TwinBridge-Android-v2.0.0.apk`），或按下方指引从源码编译。
+1. 从 GitHub Releases 下载并安装最新 APK（`TwinBridge-Android-v2.1.0-release.apk`），或按下方指引从源码编译。
 2. 首次打开授予 **蓝牙扫描 / 连接 / 通知权限**（若使用悬浮窗键位编辑器，再授予「在其他应用上层显示」权限）。
 3. **如使用虚拟原生手柄 / 触屏映射**：先打开 Shizuku 并完成无线调试启动，再回到本应用「概览」页点击 **「授权 Shizuku」**。
 4. 点击 **「启动 BLE 扫描与手柄连接」**，轻按左右手柄任意键唤醒（首次可长按 SYNC 键进入广播态），等待数秒即可自动连接。
@@ -192,6 +192,36 @@ TwinBridge-Android/
 # app\build\outputs\apk\debug\app-debug.apk
 # app\build\outputs\apk\release\app-release-unsigned.apk (未配置签名环境变量时)
 ```
+
+---
+
+<a id="sponsor"></a>
+## ☕ 支持与赞赏
+
+TwinBridge 基于 **GPL-3.0** 协议完全免费开源，由作者利用业余时间持续维护。如果它帮你解决了 Android 上免 Root 连接分体手柄的麻烦，欢迎给项目点一个 ⭐ **Star**，或通过以下渠道自愿赞赏支持后续开发：
+
+- **海外 / 国际用户 · Ko-fi**：[https://ko-fi.com/kumariyuuki](https://ko-fi.com/kumariyuuki)
+
+<details>
+<summary><b>点击展开微信支付 / 支付宝赞赏码</b></summary>
+<br/>
+<div align="center">
+<table>
+  <tr>
+    <td align="center">
+      <img src="https://cdn.jsdelivr.net/gh/Kumari-Yuuki/TwinBridge-Android@main/docs/assets/sponsor-wechat.png" width="200" alt="微信支付赞赏码" /><br/>
+      <sub><b>微信支付</b></sub>
+    </td>
+    <td align="center">
+      <img src="https://cdn.jsdelivr.net/gh/Kumari-Yuuki/TwinBridge-Android@main/docs/assets/sponsor-alipay.png" width="200" alt="支付宝赞赏码" /><br/>
+      <sub><b>支付宝</b></sub>
+    </td>
+  </tr>
+</table>
+</div>
+</details>
+
+> 赞赏纯属自愿，不附带额外商业承诺或专有授权，TwinBridge 的全部功能始终按 GPL-3.0 免费开放。
 
 ---
 

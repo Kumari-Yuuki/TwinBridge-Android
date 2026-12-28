@@ -40,7 +40,9 @@ class HyperionBridgeService : Service() {
                 val openPi = PendingIntent.getActivity(
                     this,
                     0,
-                    Intent(this, MainActivity::class.java),
+                    Intent(this, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    },
                     PendingIntent.FLAG_IMMUTABLE,
                 )
                 val notification = Notification.Builder(this, CHANNEL_ID)
@@ -60,6 +62,7 @@ class HyperionBridgeService : Service() {
                 } catch (t: Throwable) {
                     repo.appendLog("[服务] 前台启动失败（请确认蓝牙权限）: ${t.message}")
                     stopSelf()
+                    return START_NOT_STICKY
                 }
                 return START_STICKY
             }
@@ -85,10 +88,8 @@ class HyperionBridgeService : Service() {
         }
 
         fun stop(context: Context) {
-            val intent = Intent(context, HyperionBridgeService::class.java).apply {
-                action = ACTION_STOP
-            }
-            context.startService(intent)
+            val intent = Intent(context, HyperionBridgeService::class.java)
+            context.stopService(intent)
         }
     }
 }

@@ -82,6 +82,7 @@ class ShizukuBridge(
     private val binderDeadListener = Shizuku.OnBinderDeadListener {
         injector = null
         refreshStatus()
+        onServiceBoundChanged(false)
     }
 
     private val permissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->

@@ -23,9 +23,9 @@ import com.hyperion3.android.shizuku.ShizukuBridge
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import kotlinx.coroutines.flow.update
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
 /**
  * Central application repository coordinating BLE input, Shizuku privileged injection,
@@ -38,9 +38,10 @@ class BridgeRepository private constructor(private val appContext: Context) {
     private val profileStore = TouchProfileStore(appContext)
     private var profiles: MutableMap<String, TouchProfile> = profileStore.loadAll()
 
+    private val stateLock = Any()
     private val calibrator = StickCalibrator()
     private val logBuffer = ArrayDeque<String>(MAX_LOG_ENTRIES)
-    private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.US)
+    private val timeFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
 
     private val _state = MutableStateFlow(BridgeUiState(config = configStore.load()))
     val state: StateFlow<BridgeUiState> = _state.asStateFlow()
@@ -53,6 +54,9 @@ class BridgeRepository private constructor(private val appContext: Context) {
     private var cachedLogs: List<String> = emptyList()
     private var lastTelemetryPushMs = 0L
     private var lastSlowSyncMs = 0L
+    private var cachedScreenW = 0
+    private var cachedScreenH = 0
+    private var lastScreenBoundsAtMs = 0L
 
     val shizuku = ShizukuBridge(appContext, ::appendLog) { bound ->
         if (bound) {
@@ -94,9 +98,15 @@ class BridgeRepository private constructor(private val appContext: Context) {
         touchEngine = touchEngine,
         gamepadEngine = gamepadEngine,
         screenBoundsProvider = {
-            val wm = appContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-            val b = wm.currentWindowMetrics.bounds
-            b.width() to b.height()
+            val now = SystemClock.elapsedRealtime()
+            if (cachedScreenW <= 0 || cachedScreenH <= 0 || now - lastScreenBoundsAtMs >= SCREEN_BOUNDS_TTL_MS) {
+                val wm = appContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                val b = wm.currentWindowMetrics.bounds
+                cachedScreenW = b.width()
+                cachedScreenH = b.height()
+                lastScreenBoundsAtMs = now
+            }
+            cachedScreenW to cachedScreenH
         },
         profileProvider = { id -> profiles[id] ?: profiles.values.first() },
         uhidActiveProvider = {
@@ -146,6 +156,23 @@ class BridgeRepository private constructor(private val appContext: Context) {
                 )
             }
         },
+        uhidDispatch = { packed, pollRumble ->
+            val inj = shizuku.currentInjector() ?: return@OutputRouter -2
+            runCatching {
+                inj.updateVirtualGamepadAndPollRumble(
+                    packed.hidButtons,
+                    packed.selectPressed,
+                    packed.lx,
+                    packed.ly,
+                    packed.rx,
+                    packed.ry,
+                    packed.lt,
+                    packed.rt,
+                    packed.hatCode,
+                    pollRumble,
+                )
+            }.getOrDefault(-2)
+        },
     )
 
     private val overlayEditor = OverlayEditorController(
@@ -176,21 +203,29 @@ class BridgeRepository private constructor(private val appContext: Context) {
     }
 
     private fun applyCalibrationConfig(cfg: AppConfig) {
-        calibrator.physTravel = cfg.physTravel
-        calibrator.deadzone = cfg.deadzone
-        calibrator.gamma = cfg.responseCurve
+        synchronized(stateLock) {
+            calibrator.physTravel = cfg.physTravel
+            calibrator.deadzone = cfg.deadzone
+            calibrator.gamma = cfg.responseCurve
+        }
     }
 
     fun updateConfig(transform: AppConfig.() -> AppConfig) {
-        val next = AppConfigStore.sanitize(_state.value.config.transform())
+        val prev = _state.value.config
+        val next = AppConfigStore.sanitize(prev.transform())
+        val modeChanged = next.outputMode != prev.outputMode
         configStore.save(next)
         applyCalibrationConfig(next)
-        outputRouter.onModeChanged(next.outputMode)
+        if (modeChanged) {
+            outputRouter.onModeChanged(next.outputMode)
+        }
 
         if (_state.value.serviceRunning) {
             if (next.dsuEnabled && !dsu.isRunning()) dsu.start()
             else if (!next.dsuEnabled && dsu.isRunning()) dsu.stop()
-            ensureVirtualGamepadSynced(next)
+            if (modeChanged) {
+                ensureVirtualGamepadSynced(next)
+            }
         }
         publishUiSnapshot(force = true, nextConfig = next)
     }
@@ -250,7 +285,9 @@ class BridgeRepository private constructor(private val appContext: Context) {
     }
 
     fun recalibrateSticks() {
-        calibrator.resetAll()
+        synchronized(stateLock) {
+            calibrator.resetAll()
+        }
         appendLog("已重置左右摇杆归零中心，回中瞬间自动重锁")
     }
 
@@ -278,7 +315,7 @@ class BridgeRepository private constructor(private val appContext: Context) {
     }
 
     fun appendLog(msg: String) {
-        val line = "[${timeFmt.format(Date())}] ${msg.trim()}"
+        val line = "[${LocalTime.now().format(timeFmt)}] ${msg.trim()}"
         synchronized(logBuffer) {
             if (logBuffer.size >= MAX_LOG_ENTRIES) logBuffer.removeFirst()
             logBuffer.addLast(line)
@@ -297,105 +334,154 @@ class BridgeRepository private constructor(private val appContext: Context) {
         battery: Int,
         charging: Boolean,
     ) {
-        if (side == "L") {
-            leftState = leftState.copy(
-                connected = connected,
-                connecting = connecting,
-                address = address,
-                protocolLabel = protocolLabel,
-                hz = hz,
-                batteryPct = battery,
-                charging = charging,
-                hasImu = if (connected) leftState.hasImu else false,
-            )
-        } else {
-            rightState = rightState.copy(
-                connected = connected,
-                connecting = connecting,
-                address = address,
-                protocolLabel = protocolLabel,
-                hz = hz,
-                batteryPct = battery,
-                charging = charging,
-                hasImu = if (connected) rightState.hasImu else false,
-            )
+        val snapLeft: SideTelemetry
+        val snapRight: SideTelemetry
+        val needReleaseDispatch: Boolean
+        synchronized(stateLock) {
+            if (side == "L") {
+                leftState = leftState.copy(
+                    connected = connected,
+                    connecting = connecting,
+                    address = address,
+                    protocolLabel = protocolLabel,
+                    hz = hz,
+                    batteryPct = battery,
+                    charging = charging,
+                    rawX = if (connected) leftState.rawX else 2048,
+                    rawY = if (connected) leftState.rawY else 2048,
+                    outX = if (connected) leftState.outX else 0f,
+                    outY = if (connected) leftState.outY else 0f,
+                    buttons = if (connected) leftState.buttons else 0,
+                    hasImu = if (connected) leftState.hasImu else false,
+                )
+            } else {
+                rightState = rightState.copy(
+                    connected = connected,
+                    connecting = connecting,
+                    address = address,
+                    protocolLabel = protocolLabel,
+                    hz = hz,
+                    batteryPct = battery,
+                    charging = charging,
+                    rawX = if (connected) rightState.rawX else 2048,
+                    rawY = if (connected) rightState.rawY else 2048,
+                    outX = if (connected) rightState.outX else 0f,
+                    outY = if (connected) rightState.outY else 0f,
+                    buttons = if (connected) rightState.buttons else 0,
+                    hasImu = if (connected) rightState.hasImu else false,
+                )
+            }
+            if (!connected) {
+                calibrator.resetSide(side)
+            }
+            snapLeft = leftState
+            snapRight = rightState
+            needReleaseDispatch = !connected
         }
-        if (!connected) {
-            calibrator.resetSide(side)
-            if (!leftState.connected && !rightState.connected) {
+        if (needReleaseDispatch) {
+            if (!snapLeft.connected && !snapRight.connected) {
                 outputRouter.resetAll(stopVirtualGamepad = false)
+            } else {
+                // Immediately flush merged state so buttons held on the disconnected side are released
+                val imuSrc = if (snapRight.connected && (snapRight.hasImu || !snapLeft.hasImu)) snapRight.imu else snapLeft.imu
+                val bat = if (snapRight.batteryPct >= 0) snapRight.batteryPct else snapLeft.batteryPct
+                outputRouter.dispatch(
+                    config = _state.value.config,
+                    anyConnected = true,
+                    buttons = snapLeft.buttons or snapRight.buttons,
+                    lx = if (snapLeft.connected) snapLeft.outX else 0f,
+                    ly = if (snapLeft.connected) snapLeft.outY else 0f,
+                    rx = if (snapRight.connected) snapRight.outX else 0f,
+                    ry = if (snapRight.connected) snapRight.outY else 0f,
+                    imu = imuSrc,
+                    batteryPct = bat,
+                    charging = snapRight.charging || snapLeft.charging,
+                    timestampUs = SystemClock.elapsedRealtimeNanos() / 1000L,
+                )
             }
         }
-        _telemetry.value = LiveTelemetryState(left = leftState, right = rightState)
+        if (_telemetry.subscriptionCount.value > 0) {
+            _telemetry.value = LiveTelemetryState(left = snapLeft, right = snapRight)
+        }
         publishUiSnapshot(force = true)
     }
 
     private fun handleFrame(frame: ParsedSideFrame) {
-        val (ox, oy) = calibrator.normalize(frame.side, frame.rawX, frame.rawY)
+        val snapLeft: SideTelemetry
+        val snapRight: SideTelemetry
         var statusChanged = false
-        if (frame.side == "L") {
-            val nextBat = if (frame.batteryPct >= 0) frame.batteryPct else leftState.batteryPct
-            if (nextBat != leftState.batteryPct || frame.charging != leftState.charging || !leftState.connected) {
-                statusChanged = true
+        val pushTelemetry: Boolean
+        val checkSlowSync: Boolean
+        val now = SystemClock.elapsedRealtime()
+        synchronized(stateLock) {
+            val (ox, oy) = calibrator.normalize(frame.side, frame.rawX, frame.rawY)
+            if (frame.side == "L") {
+                val nextBat = if (frame.batteryPct >= 0) frame.batteryPct else leftState.batteryPct
+                if (nextBat != leftState.batteryPct || frame.charging != leftState.charging || !leftState.connected) {
+                    statusChanged = true
+                }
+                leftState = leftState.copy(
+                    connected = true,
+                    rawX = frame.rawX,
+                    rawY = frame.rawY,
+                    outX = ox,
+                    outY = oy,
+                    buttons = frame.buttons,
+                    imu = if (frame.hasImu) frame.imuRaw else leftState.imu,
+                    hasImu = leftState.hasImu || frame.hasImu,
+                    batteryPct = nextBat,
+                    charging = frame.charging,
+                )
+            } else {
+                val nextBat = if (frame.batteryPct >= 0) frame.batteryPct else rightState.batteryPct
+                if (nextBat != rightState.batteryPct || frame.charging != rightState.charging || !rightState.connected) {
+                    statusChanged = true
+                }
+                rightState = rightState.copy(
+                    connected = true,
+                    rawX = frame.rawX,
+                    rawY = frame.rawY,
+                    outX = ox,
+                    outY = oy,
+                    buttons = frame.buttons,
+                    imu = if (frame.hasImu) frame.imuRaw else rightState.imu,
+                    hasImu = rightState.hasImu || frame.hasImu,
+                    batteryPct = nextBat,
+                    charging = frame.charging,
+                )
             }
-            leftState = leftState.copy(
-                connected = true,
-                rawX = frame.rawX,
-                rawY = frame.rawY,
-                outX = ox,
-                outY = oy,
-                buttons = frame.buttons,
-                imu = if (frame.hasImu) frame.imuRaw else leftState.imu,
-                hasImu = leftState.hasImu || frame.hasImu,
-                batteryPct = nextBat,
-                charging = frame.charging,
-            )
-        } else {
-            val nextBat = if (frame.batteryPct >= 0) frame.batteryPct else rightState.batteryPct
-            if (nextBat != rightState.batteryPct || frame.charging != rightState.charging || !rightState.connected) {
-                statusChanged = true
-            }
-            rightState = rightState.copy(
-                connected = true,
-                rawX = frame.rawX,
-                rawY = frame.rawY,
-                outX = ox,
-                outY = oy,
-                buttons = frame.buttons,
-                imu = if (frame.hasImu) frame.imuRaw else rightState.imu,
-                hasImu = rightState.hasImu || frame.hasImu,
-                batteryPct = nextBat,
-                charging = frame.charging,
-            )
+            snapLeft = leftState
+            snapRight = rightState
+            pushTelemetry = now - lastTelemetryPushMs >= TELEMETRY_INTERVAL_MS
+            if (pushTelemetry) lastTelemetryPushMs = now
+            checkSlowSync = !statusChanged && now - lastSlowSyncMs >= SLOW_SYNC_INTERVAL_MS
+            if (checkSlowSync) lastSlowSyncMs = now
         }
 
-        val imuSrc = if (rightState.connected && (rightState.hasImu || !leftState.hasImu)) {
-            rightState.imu
+        val imuSrc = if (snapRight.connected && (snapRight.hasImu || !snapLeft.hasImu)) {
+            snapRight.imu
         } else {
-            leftState.imu
+            snapLeft.imu
         }
-        val bat = if (rightState.batteryPct >= 0) rightState.batteryPct else leftState.batteryPct
+        val bat = if (snapRight.batteryPct >= 0) snapRight.batteryPct else snapLeft.batteryPct
         outputRouter.dispatch(
             config = _state.value.config,
-            anyConnected = leftState.connected || rightState.connected,
-            buttons = leftState.buttons or rightState.buttons,
-            lx = if (leftState.connected) leftState.outX else 0f,
-            ly = if (leftState.connected) leftState.outY else 0f,
-            rx = if (rightState.connected) rightState.outX else 0f,
-            ry = if (rightState.connected) rightState.outY else 0f,
+            anyConnected = snapLeft.connected || snapRight.connected,
+            buttons = snapLeft.buttons or snapRight.buttons,
+            lx = if (snapLeft.connected) snapLeft.outX else 0f,
+            ly = if (snapLeft.connected) snapLeft.outY else 0f,
+            rx = if (snapRight.connected) snapRight.outX else 0f,
+            ry = if (snapRight.connected) snapRight.outY else 0f,
             imu = imuSrc,
             batteryPct = bat,
-            charging = rightState.charging || leftState.charging,
+            charging = snapRight.charging || snapLeft.charging,
             timestampUs = SystemClock.elapsedRealtimeNanos() / 1000L,
         )
 
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastTelemetryPushMs >= TELEMETRY_INTERVAL_MS) {
-            lastTelemetryPushMs = now
-            _telemetry.value = LiveTelemetryState(left = leftState, right = rightState)
+        if (pushTelemetry && _telemetry.subscriptionCount.value > 0) {
+            _telemetry.value = LiveTelemetryState(left = snapLeft, right = snapRight)
         }
-        if (statusChanged || (now - lastSlowSyncMs >= SLOW_SYNC_INTERVAL_MS && dsu.isRunning() && dsu.subscriberCount() != _state.value.dsuSubscribers)) {
-            lastSlowSyncMs = now
+        if (statusChanged || (checkSlowSync && dsu.isRunning() && dsu.subscriberCount() != _state.value.dsuSubscribers)) {
             publishUiSnapshot(force = false)
         }
     }
@@ -407,51 +493,65 @@ class BridgeRepository private constructor(private val appContext: Context) {
         overlayEditing: Boolean? = null,
         refreshShizuku: Boolean = false,
     ) {
-        val cur = _state.value
-        val cfg = nextConfig ?: cur.config
-        val profileName = profiles[cfg.activeProfileId]?.name ?: cur.activeProfileName
         val shizukuSnap = if (refreshShizuku) shizuku.refreshStatus() else shizuku.status.value
         val uhidActive = runCatching { shizuku.currentInjector()?.isVirtualGamepadActive == true }.getOrDefault(false)
-        val nextLeftSummary = cur.left.copy(
-            connected = leftState.connected,
-            connecting = leftState.connecting,
-            address = leftState.address,
-            protocolLabel = leftState.protocolLabel,
-            hz = leftState.hz,
-            batteryPct = leftState.batteryPct,
-            charging = leftState.charging,
-            hasImu = leftState.hasImu,
-        )
-        val nextRightSummary = cur.right.copy(
-            connected = rightState.connected,
-            connecting = rightState.connecting,
-            address = rightState.address,
-            protocolLabel = rightState.protocolLabel,
-            hz = rightState.hz,
-            batteryPct = rightState.batteryPct,
-            charging = rightState.charging,
-            hasImu = rightState.hasImu,
-        )
-        if (!force && cur.left == nextLeftSummary && cur.right == nextRightSummary) return
+        val dsuSubs = if (dsu.isRunning()) dsu.subscriberCount() else 0
+        val running = serviceRunning ?: bleManager.isRunning()
+        val overlay = overlayEditing ?: overlayEditor.isShowing()
+        val snapLeft: SideTelemetry
+        val snapRight: SideTelemetry
+        synchronized(stateLock) {
+            snapLeft = leftState
+            snapRight = rightState
+        }
+        val logsSnap = synchronized(logBuffer) { cachedLogs }
 
-        _state.value = cur.copy(
-            serviceRunning = serviceRunning ?: bleManager.isRunning(),
-            virtualGamepadActive = uhidActive,
-            overlayEditing = overlayEditing ?: overlayEditor.isShowing(),
-            dsuSubscribers = if (dsu.isRunning()) dsu.subscriberCount() else 0,
-            shizuku = shizukuSnap,
-            left = nextLeftSummary,
-            right = nextRightSummary,
-            config = cfg,
-            activeProfileName = profileName,
-            logs = cachedLogs,
-        )
+        _state.update { cur ->
+            val cfg = nextConfig ?: cur.config
+            val profileName = profiles[cfg.activeProfileId]?.name ?: cur.activeProfileName
+            val nextLeftSummary = cur.left.copy(
+                connected = snapLeft.connected,
+                connecting = snapLeft.connecting,
+                address = snapLeft.address,
+                protocolLabel = snapLeft.protocolLabel,
+                hz = snapLeft.hz,
+                batteryPct = snapLeft.batteryPct,
+                charging = snapLeft.charging,
+                hasImu = snapLeft.hasImu,
+            )
+            val nextRightSummary = cur.right.copy(
+                connected = snapRight.connected,
+                connecting = snapRight.connecting,
+                address = snapRight.address,
+                protocolLabel = snapRight.protocolLabel,
+                hz = snapRight.hz,
+                batteryPct = snapRight.batteryPct,
+                charging = snapRight.charging,
+                hasImu = snapRight.hasImu,
+            )
+            if (!force && cur.left == nextLeftSummary && cur.right == nextRightSummary && cur.dsuSubscribers == dsuSubs) {
+                return@update cur
+            }
+            cur.copy(
+                serviceRunning = running,
+                virtualGamepadActive = uhidActive,
+                overlayEditing = overlay,
+                dsuSubscribers = dsuSubs,
+                shizuku = shizukuSnap,
+                left = nextLeftSummary,
+                right = nextRightSummary,
+                config = cfg,
+                activeProfileName = profileName,
+                logs = logsSnap,
+            )
+        }
     }
 
     companion object {
         private const val MAX_LOG_ENTRIES = 120
         private const val TELEMETRY_INTERVAL_MS = 16L
         private const val SLOW_SYNC_INTERVAL_MS = 1000L
+        private const val SCREEN_BOUNDS_TTL_MS = 500L
 
         @Volatile
         private var instance: BridgeRepository? = null

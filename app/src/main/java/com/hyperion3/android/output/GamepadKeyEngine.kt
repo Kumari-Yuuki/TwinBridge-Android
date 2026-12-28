@@ -21,17 +21,30 @@ class GamepadKeyEngine(
     private val injectKey: (action: Int, keyCode: Int, source: Int) -> Unit,
     private val injectJoystick: (lx: Float, ly: Float, rx: Float, ry: Float, lt: Float, rt: Float, hatX: Float, hatY: Float) -> Unit,
 ) {
-    private var prevPressed = HashSet<Int>()
-    private var lastAxesSig: String = ""
+    private var prevMask = 0
+    private var hasAxes = false
+    private var lastLxQ = 0
+    private var lastLyQ = 0
+    private var lastRxQ = 0
+    private var lastRyQ = 0
+    private var lastLt = 0f
+    private var lastRt = 0f
+    private var lastHatX = 0f
+    private var lastHatY = 0f
 
     @Synchronized
     fun reset() {
-        for (kc in prevPressed.toList()) {
-            injectKey(KeyEvent.ACTION_UP, kc, InputDevice.SOURCE_GAMEPAD)
+        val old = prevMask
+        if (old != 0) {
+            for (i in KEY_CODES.indices) {
+                if ((old and (1 shl i)) != 0) {
+                    injectKey(KeyEvent.ACTION_UP, KEY_CODES[i], KEY_SOURCES[i])
+                }
+            }
         }
-        prevPressed.clear()
+        prevMask = 0
+        hasAxes = false
         injectJoystick(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)
-        lastAxesSig = ""
     }
 
     @Synchronized
@@ -44,34 +57,30 @@ class GamepadKeyEngine(
         nintendoLayout: Boolean,
         leftStickAsDpad: Boolean,
     ) {
-        val nextPressed = HashSet<Int>(16)
-
-        fun addIf(bit: Int, keyCode: Int) {
-            if ((buttons and bit) != 0) nextPressed.add(keyCode)
-        }
+        var nextMask = 0
 
         if (nintendoLayout) {
-            addIf(Ns2Bit.A, KeyEvent.KEYCODE_BUTTON_A)
-            addIf(Ns2Bit.B, KeyEvent.KEYCODE_BUTTON_B)
-            addIf(Ns2Bit.X, KeyEvent.KEYCODE_BUTTON_X)
-            addIf(Ns2Bit.Y, KeyEvent.KEYCODE_BUTTON_Y)
+            if ((buttons and Ns2Bit.A) != 0) nextMask = nextMask or MASK_BTN_A
+            if ((buttons and Ns2Bit.B) != 0) nextMask = nextMask or MASK_BTN_B
+            if ((buttons and Ns2Bit.X) != 0) nextMask = nextMask or MASK_BTN_X
+            if ((buttons and Ns2Bit.Y) != 0) nextMask = nextMask or MASK_BTN_Y
         } else {
             // Standard Xbox layout (South=A, East=B, West=X, North=Y)
-            addIf(Ns2Bit.B, KeyEvent.KEYCODE_BUTTON_A)
-            addIf(Ns2Bit.A, KeyEvent.KEYCODE_BUTTON_B)
-            addIf(Ns2Bit.Y, KeyEvent.KEYCODE_BUTTON_X)
-            addIf(Ns2Bit.X, KeyEvent.KEYCODE_BUTTON_Y)
+            if ((buttons and Ns2Bit.B) != 0) nextMask = nextMask or MASK_BTN_A
+            if ((buttons and Ns2Bit.A) != 0) nextMask = nextMask or MASK_BTN_B
+            if ((buttons and Ns2Bit.Y) != 0) nextMask = nextMask or MASK_BTN_X
+            if ((buttons and Ns2Bit.X) != 0) nextMask = nextMask or MASK_BTN_Y
         }
 
-        addIf(Ns2Bit.L or Ns2Bit.SL_L, KeyEvent.KEYCODE_BUTTON_L1)
-        addIf(Ns2Bit.R or Ns2Bit.SL_R, KeyEvent.KEYCODE_BUTTON_R1)
-        addIf(Ns2Bit.ZL, KeyEvent.KEYCODE_BUTTON_L2)
-        addIf(Ns2Bit.ZR, KeyEvent.KEYCODE_BUTTON_R2)
-        addIf(Ns2Bit.LS, KeyEvent.KEYCODE_BUTTON_THUMBL)
-        addIf(Ns2Bit.RS, KeyEvent.KEYCODE_BUTTON_THUMBR)
-        addIf(Ns2Bit.PLUS, KeyEvent.KEYCODE_BUTTON_START)
-        addIf(Ns2Bit.MINUS, KeyEvent.KEYCODE_BUTTON_SELECT)
-        addIf(Ns2Bit.HOME, KeyEvent.KEYCODE_BUTTON_MODE)
+        if ((buttons and (Ns2Bit.L or Ns2Bit.SL_L)) != 0) nextMask = nextMask or MASK_L1
+        if ((buttons and (Ns2Bit.R or Ns2Bit.SL_R)) != 0) nextMask = nextMask or MASK_R1
+        if ((buttons and Ns2Bit.ZL) != 0) nextMask = nextMask or MASK_L2
+        if ((buttons and Ns2Bit.ZR) != 0) nextMask = nextMask or MASK_R2
+        if ((buttons and Ns2Bit.LS) != 0) nextMask = nextMask or MASK_THUMBL
+        if ((buttons and Ns2Bit.RS) != 0) nextMask = nextMask or MASK_THUMBR
+        if ((buttons and Ns2Bit.PLUS) != 0) nextMask = nextMask or MASK_START
+        if ((buttons and Ns2Bit.MINUS) != 0) nextMask = nextMask or MASK_SELECT
+        if ((buttons and Ns2Bit.HOME) != 0) nextMask = nextMask or MASK_MODE
 
         var up = (buttons and Ns2Bit.UP) != 0
         var down = (buttons and Ns2Bit.DOWN) != 0
@@ -85,24 +94,28 @@ class GamepadKeyEngine(
             if (lx > 0.45f) right = true
         }
 
-        if (up) nextPressed.add(KeyEvent.KEYCODE_DPAD_UP)
-        if (down) nextPressed.add(KeyEvent.KEYCODE_DPAD_DOWN)
-        if (left) nextPressed.add(KeyEvent.KEYCODE_DPAD_LEFT)
-        if (right) nextPressed.add(KeyEvent.KEYCODE_DPAD_RIGHT)
+        if (up) nextMask = nextMask or MASK_DPAD_UP
+        if (down) nextMask = nextMask or MASK_DPAD_DOWN
+        if (left) nextMask = nextMask or MASK_DPAD_LEFT
+        if (right) nextMask = nextMask or MASK_DPAD_RIGHT
 
-        for (kc in prevPressed) {
-            if (!nextPressed.contains(kc)) {
-                val src = if (kc in DPAD_KEYS) InputDevice.SOURCE_DPAD else InputDevice.SOURCE_GAMEPAD
-                injectKey(KeyEvent.ACTION_UP, kc, src)
+        val released = prevMask and nextMask.inv()
+        val pressed = nextMask and prevMask.inv()
+        if (released != 0) {
+            for (i in KEY_CODES.indices) {
+                if ((released and (1 shl i)) != 0) {
+                    injectKey(KeyEvent.ACTION_UP, KEY_CODES[i], KEY_SOURCES[i])
+                }
             }
         }
-        for (kc in nextPressed) {
-            if (!prevPressed.contains(kc)) {
-                val src = if (kc in DPAD_KEYS) InputDevice.SOURCE_DPAD else InputDevice.SOURCE_GAMEPAD
-                injectKey(KeyEvent.ACTION_DOWN, kc, src)
+        if (pressed != 0) {
+            for (i in KEY_CODES.indices) {
+                if ((pressed and (1 shl i)) != 0) {
+                    injectKey(KeyEvent.ACTION_DOWN, KEY_CODES[i], KEY_SOURCES[i])
+                }
             }
         }
-        prevPressed = nextPressed
+        prevMask = nextMask
 
         val hatX = (if (right) 1f else 0f) - (if (left) 1f else 0f)
         val hatY = (if (down) 1f else 0f) - (if (up) 1f else 0f)
@@ -114,20 +127,83 @@ class GamepadKeyEngine(
         val jRx = rx
         val jRy = -ry
 
-        val sig = "${(jLx * 200).toInt()},${(jLy * 200).toInt()},${(jRx * 200).toInt()},${(jRy * 200).toInt()},$lt,$rt,$hatX,$hatY"
-        if (sig != lastAxesSig || abs(jLx) > 0.01f || abs(jRx) > 0.01f) {
-            lastAxesSig = sig
+        val lxQ = (jLx * 200).toInt()
+        val lyQ = (jLy * 200).toInt()
+        val rxQ = (jRx * 200).toInt()
+        val ryQ = (jRy * 200).toInt()
+        val axesChanged = !hasAxes || lxQ != lastLxQ || lyQ != lastLyQ || rxQ != lastRxQ || ryQ != lastRyQ ||
+            lt != lastLt || rt != lastRt || hatX != lastHatX || hatY != lastHatY
+        val stickActive = abs(jLx) > 0.01f || abs(jLy) > 0.01f || abs(jRx) > 0.01f || abs(jRy) > 0.01f
+        if (axesChanged || stickActive) {
+            hasAxes = true
+            lastLxQ = lxQ
+            lastLyQ = lyQ
+            lastRxQ = rxQ
+            lastRyQ = ryQ
+            lastLt = lt
+            lastRt = rt
+            lastHatX = hatX
+            lastHatY = hatY
             injectJoystick(jLx, jLy, jRx, jRy, lt, rt, hatX, hatY)
         }
     }
 
     companion object {
-        private val DPAD_KEYS = setOf(
+        private val KEY_CODES = intArrayOf(
+            KeyEvent.KEYCODE_BUTTON_A,
+            KeyEvent.KEYCODE_BUTTON_B,
+            KeyEvent.KEYCODE_BUTTON_X,
+            KeyEvent.KEYCODE_BUTTON_Y,
+            KeyEvent.KEYCODE_BUTTON_L1,
+            KeyEvent.KEYCODE_BUTTON_R1,
+            KeyEvent.KEYCODE_BUTTON_L2,
+            KeyEvent.KEYCODE_BUTTON_R2,
+            KeyEvent.KEYCODE_BUTTON_THUMBL,
+            KeyEvent.KEYCODE_BUTTON_THUMBR,
+            KeyEvent.KEYCODE_BUTTON_START,
+            KeyEvent.KEYCODE_BUTTON_SELECT,
+            KeyEvent.KEYCODE_BUTTON_MODE,
             KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN,
             KeyEvent.KEYCODE_DPAD_LEFT,
             KeyEvent.KEYCODE_DPAD_RIGHT,
         )
+        private val KEY_SOURCES = intArrayOf(
+            InputDevice.SOURCE_GAMEPAD,
+            InputDevice.SOURCE_GAMEPAD,
+            InputDevice.SOURCE_GAMEPAD,
+            InputDevice.SOURCE_GAMEPAD,
+            InputDevice.SOURCE_GAMEPAD,
+            InputDevice.SOURCE_GAMEPAD,
+            InputDevice.SOURCE_GAMEPAD,
+            InputDevice.SOURCE_GAMEPAD,
+            InputDevice.SOURCE_GAMEPAD,
+            InputDevice.SOURCE_GAMEPAD,
+            InputDevice.SOURCE_GAMEPAD,
+            InputDevice.SOURCE_GAMEPAD,
+            InputDevice.SOURCE_GAMEPAD,
+            InputDevice.SOURCE_DPAD,
+            InputDevice.SOURCE_DPAD,
+            InputDevice.SOURCE_DPAD,
+            InputDevice.SOURCE_DPAD,
+        )
+        private const val MASK_BTN_A = 1 shl 0
+        private const val MASK_BTN_B = 1 shl 1
+        private const val MASK_BTN_X = 1 shl 2
+        private const val MASK_BTN_Y = 1 shl 3
+        private const val MASK_L1 = 1 shl 4
+        private const val MASK_R1 = 1 shl 5
+        private const val MASK_L2 = 1 shl 6
+        private const val MASK_R2 = 1 shl 7
+        private const val MASK_THUMBL = 1 shl 8
+        private const val MASK_THUMBR = 1 shl 9
+        private const val MASK_START = 1 shl 10
+        private const val MASK_SELECT = 1 shl 11
+        private const val MASK_MODE = 1 shl 12
+        private const val MASK_DPAD_UP = 1 shl 13
+        private const val MASK_DPAD_DOWN = 1 shl 14
+        private const val MASK_DPAD_LEFT = 1 shl 15
+        private const val MASK_DPAD_RIGHT = 1 shl 16
 
         /**
          * Packs Switch 2 inputs into Xbox One S BT HID bits matching

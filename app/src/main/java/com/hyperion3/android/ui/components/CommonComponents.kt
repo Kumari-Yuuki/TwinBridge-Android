@@ -133,7 +133,7 @@ fun SettingSwitchRow(
 fun StatusChip(label: String, ok: Boolean) {
     val style = LocalHyperionStyle.current
     val col = if (ok) style.success else style.warning
-    val shape = RoundedCornerShape(if (style.isGlass) 12.dp else 8.dp)
+    val shape = RoundedCornerShape(if (style.isGlass) 12.dp else 2.dp)
     Box(
         modifier = Modifier
             .background(col.copy(alpha = 0.14f), shape)

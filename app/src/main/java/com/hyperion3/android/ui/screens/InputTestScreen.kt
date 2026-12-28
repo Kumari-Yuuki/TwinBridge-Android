@@ -79,7 +79,10 @@ fun InputTestContent(
             ) {
                 StickScopeView(
                     label = "左摇杆 (L)",
-                    side = telemetry.left,
+                    rawX = telemetry.left.rawX,
+                    rawY = telemetry.left.rawY,
+                    outX = telemetry.left.outX,
+                    outY = telemetry.left.outY,
                     deadzone = deadzone,
                     physTravel = physTravel,
                     isLeft = true,
@@ -87,7 +90,10 @@ fun InputTestContent(
                 )
                 StickScopeView(
                     label = "右摇杆 (R)",
-                    side = telemetry.right,
+                    rawX = telemetry.right.rawX,
+                    rawY = telemetry.right.rawY,
+                    outX = telemetry.right.outX,
+                    outY = telemetry.right.outY,
                     deadzone = deadzone,
                     physTravel = physTravel,
                     isLeft = false,
@@ -115,10 +121,24 @@ fun InputTestContent(
     }
 }
 
+private fun formatFixed2(value: Float): String {
+    val scaled = kotlin.math.round(value * 100f).toInt()
+    val neg = scaled < 0
+    val absVal = if (neg) -scaled else scaled
+    val intPart = absVal / 100
+    val fracPart = absVal % 100
+    val prefix = if (neg) "-" else ""
+    val frac = if (fracPart < 10) "0$fracPart" else "$fracPart"
+    return "$prefix$intPart.$frac"
+}
+
 @Composable
 private fun StickScopeView(
     label: String,
-    side: SideTelemetry,
+    rawX: Int,
+    rawY: Int,
+    outX: Float,
+    outY: Float,
     deadzone: Float,
     physTravel: Float,
     isLeft: Boolean,
@@ -177,14 +197,14 @@ private fun StickScopeView(
                 val r = size.minDimension * 0.45f
                 val c = Offset(size.width / 2f, size.height / 2f)
                 val travel = physTravel.coerceAtLeast(100f)
-                val rawNx = ((side.rawX - 2048f) / travel).coerceIn(-1f, 1f)
-                val rawNy = ((side.rawY - 2048f) / travel).coerceIn(-1f, 1f)
+                val rawNx = ((rawX - 2048f) / travel).coerceIn(-1f, 1f)
+                val rawNy = ((rawY - 2048f) / travel).coerceIn(-1f, 1f)
                 drawCircle(
                     color = style.warning,
                     radius = 5f,
                     center = Offset(c.x + rawNx * r, c.y - rawNy * r),
                 )
-                val pt = Offset(c.x + side.outX * r, c.y - side.outY * r)
+                val pt = Offset(c.x + outX * r, c.y - outY * r)
                 drawCircle(
                     color = accent.copy(alpha = 0.28f),
                     radius = 15f,
@@ -197,7 +217,7 @@ private fun StickScopeView(
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "RAW(${side.rawX}, ${side.rawY}) -> OUT(${"%.2f".format(side.outX)}, ${"%.2f".format(side.outY)})",
+            text = "RAW($rawX, $rawY) -> OUT(${formatFixed2(outX)}, ${formatFixed2(outY)})",
             color = style.textSecondary,
             fontFamily = FontFamily.Monospace,
             fontSize = 10.5.sp,
@@ -247,7 +267,7 @@ private fun ButtonMatrixCard(activeBits: Int) {
         ) {
             for ((name, bit) in ALL_NS2_BADGES) {
                 val on = (activeBits and bit) != 0
-                val keyShape = RoundedCornerShape(if (style.isGlass) 11.dp else 7.dp)
+                val keyShape = RoundedCornerShape(if (style.isGlass) 11.dp else 2.dp)
                 Box(
                     modifier = Modifier
                         .background(
@@ -293,7 +313,7 @@ private fun ImuMonitorCard(left: SideTelemetry, right: SideTelemetry) {
         title = "6 轴陀螺仪 & 加速度实时监视",
         subtitle = "DSU 启用时会同步直通至 Dolphin / Citra / Switch 模拟器",
     ) {
-        val pillShape = RoundedCornerShape(10.dp)
+        val pillShape = RoundedCornerShape(if (style.isGlass) 10.dp else 2.dp)
         Box(
             modifier = Modifier
                 .background(sourceColor.copy(alpha = 0.14f), pillShape)
@@ -341,10 +361,10 @@ private fun ImuAxisRow(label: String, value: Float, maxAbs: Float, unit: String)
             modifier = Modifier
                 .weight(0.45f)
                 .height(7.dp)
-                .clip(RoundedCornerShape(4.dp)),
+                .clip(RoundedCornerShape(if (style.isGlass) 4.dp else 0.dp)),
         )
         Text(
-            text = "${"%.2f".format(value)} $unit",
+            text = "${formatFixed2(value)} $unit",
             color = style.textPrimary,
             fontSize = 11.5.sp,
             fontFamily = FontFamily.Monospace,

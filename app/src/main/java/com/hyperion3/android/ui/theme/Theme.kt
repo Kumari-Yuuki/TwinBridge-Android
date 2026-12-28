@@ -1,5 +1,6 @@
 package com.hyperion3.android.ui.theme
 
+import android.graphics.BlurMaskFilter
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -31,7 +32,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,10 +40,18 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -346,9 +355,9 @@ fun resolveHyperionStyle(
             textSecondary = Color(0xFF475569),
             textTertiary = Color(0xFF64748B),
             logBg = Color(0xFFF8FAFC),
-            cardCorner = 12.dp,
-            rowCorner = 9.dp,
-            pillCorner = 18.dp,
+            cardCorner = 0.dp,
+            rowCorner = 0.dp,
+            pillCorner = 2.dp,
         )
     }
 
@@ -390,13 +399,13 @@ fun resolveHyperionStyle(
         textSecondary = Color(0xFF94A3B8),
         textTertiary = Color(0xFF64748B),
         logBg = Color(0xFF0B1016),
-        cardCorner = 12.dp,
-        rowCorner = 9.dp,
-        pillCorner = 18.dp,
+        cardCorner = 0.dp,
+        rowCorner = 0.dp,
+        pillCorner = 2.dp,
     )
 }
 
-val LocalHyperionStyle = staticCompositionLocalOf {
+val LocalHyperionStyle = compositionLocalOf {
     resolveHyperionStyle(UiTheme.LIQUID_GLASS, ColorMode.DARK, GlassVariant.CLEAR, systemDark = true)
 }
 
@@ -416,7 +425,9 @@ fun HyperionTheme(
     content: @Composable () -> Unit,
 ) {
     val sysDark = isSystemInDarkTheme()
-    val raw = resolveHyperionStyle(uiTheme, colorMode, glassVariant, sysDark)
+    val raw = remember(uiTheme, colorMode, glassVariant, sysDark) {
+        resolveHyperionStyle(uiTheme, colorMode, glassVariant, sysDark)
+    }
 
     val animatedStyle = raw.copy(
         bgRoot = animateStyleToken(raw.bgRoot),
@@ -575,12 +586,46 @@ fun LiquidGlassChrome(
 
     Box(
         modifier = modifier
-            .shadow(
-                elevation = if (style.isDark) 18.dp else 12.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = if (style.isDark) 0.55f else 0.16f),
-                spotColor = Color.Black.copy(alpha = if (style.isDark) 0.55f else 0.18f),
-            )
+            .drawWithCache {
+                val cr = cornerRadius.toPx()
+                val blurPx = (if (style.isDark) 18.dp else 14.dp).toPx()
+                val offsetYPx = (if (style.isDark) 5.dp else 4.dp).toPx()
+                val shadowAlpha = when {
+                    style.isDark -> if (style.isClearGlass) 0.42f else 0.50f
+                    else -> if (style.isClearGlass) 0.14f else 0.18f
+                }
+                val innerPath = Path().apply {
+                    addRoundRect(
+                        RoundRect(
+                            rect = Rect(Offset.Zero, size),
+                            cornerRadius = CornerRadius(cr, cr),
+                        )
+                    )
+                }
+                val fwPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.Black.copy(alpha = shadowAlpha).toArgb()
+                    if (blurPx > 0f) {
+                        maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+                    }
+                }
+                onDrawBehind {
+                    if (size.width > 1f && size.height > 1f) {
+                        clipPath(innerPath, clipOp = ClipOp.Difference) {
+                            drawIntoCanvas { canvas ->
+                                canvas.nativeCanvas.drawRoundRect(
+                                    0.5f,
+                                    offsetYPx + 0.5f,
+                                    (size.width - 0.5f).coerceAtLeast(0.5f),
+                                    (size.height + offsetYPx - 0.5f).coerceAtLeast(offsetYPx + 0.5f),
+                                    cr,
+                                    cr,
+                                    fwPaint,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             .clip(shape)
             .drawWithCache {
                 val cr = cornerRadius.toPx()
@@ -656,8 +701,10 @@ fun HyperionCardSurface(
 ) {
     val style = LocalHyperionStyle.current
     val shape = RoundedCornerShape(cornerRadius)
+    val isClearLightInactive = style.isGlass && !style.isDark && style.isClearGlass && !active
     val borderCol = when {
         active -> accentColor.copy(alpha = if (style.isDark) 0.72f else 0.65f)
+        isClearLightInactive -> Color(0x18000000)
         else -> style.border
     }
     val fillCol = when {
@@ -671,20 +718,30 @@ fun HyperionCardSurface(
         else -> null
     }
 
-    val shadowMod = if (style.isGlass && !style.isDark) {
-        Modifier.shadow(
-            elevation = 4.dp,
-            shape = shape,
-            ambientColor = Color.Black.copy(alpha = 0.06f),
-            spotColor = Color.Black.copy(alpha = 0.08f),
-        )
+    val innerHighlightMod = if (isClearLightInactive) {
+        Modifier.drawWithCache {
+            val inset = 1.dp.toPx()
+            val strokePx = 1.dp.toPx()
+            val innerCr = (cornerRadius - 1.dp).coerceAtLeast(0.dp).toPx()
+            onDrawWithContent {
+                drawContent()
+                if (size.width > inset * 2f && size.height > inset * 2f) {
+                    drawRoundRect(
+                        color = style.border,
+                        topLeft = Offset(inset, inset),
+                        size = Size(size.width - inset * 2f, size.height - inset * 2f),
+                        cornerRadius = CornerRadius(innerCr, innerCr),
+                        style = Stroke(width = strokePx),
+                    )
+                }
+            }
+        }
     } else {
         Modifier
     }
 
     Box(
         modifier = modifier
-            .then(shadowMod)
             .clip(shape)
             .then(
                 when (fillCol) {
@@ -693,6 +750,7 @@ fun HyperionCardSurface(
                     else -> Modifier.background(style.bgCard, shape)
                 }
             )
+            .then(innerHighlightMod)
             .border(
                 width = if (active) 1.4.dp else 1.dp,
                 color = borderCol,
@@ -715,19 +773,23 @@ fun <T> GlidingSegmentedControl(
     compact: Boolean = false,
 ) {
     val style = LocalHyperionStyle.current
-    val outerRadius = if (style.isGlass) 14.dp else 10.dp
-    val pad = 3.dp
-    val innerRadius = outerRadius - pad // Concentric!
+    val outerRadius = if (style.isGlass) 14.dp else 2.dp
+    val pad = if (style.isGlass) 3.dp else 2.dp
+    val innerRadius = if (style.isGlass) outerRadius - pad else 0.dp
     val outerShape = RoundedCornerShape(outerRadius)
     val thumbShape = RoundedCornerShape(innerRadius)
 
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
     val animatedIndex by animateFloatAsState(
         targetValue = selectedIndex.toFloat(),
-        animationSpec = spring(
-            dampingRatio = 0.82f,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = if (style.isGlass) {
+            spring<Float>(
+                dampingRatio = 0.82f,
+                stiffness = Spring.StiffnessMediumLow,
+            )
+        } else {
+            tween<Float>(durationMillis = 165, easing = FastOutSlowInEasing)
+        },
         label = "segGlide",
     )
 

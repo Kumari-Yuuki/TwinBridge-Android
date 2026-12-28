@@ -11,6 +11,7 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.BroadcastReceiver
@@ -25,16 +26,20 @@ import com.hyperion3.android.protocol.Jc2Parser
 import com.hyperion3.android.protocol.Jc2Uuid
 import com.hyperion3.android.protocol.ParsedSideFrame
 import com.hyperion3.android.protocol.QuatMotionDecoder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -161,6 +166,7 @@ class SplitBleManager(
         managerJob = null
         watchdogJob?.cancel()
         watchdogJob = null
+        scope.coroutineContext.cancelChildren()
         stopScan()
         disconnectAll()
         onLog("[BLE] 服务已停止")
@@ -256,11 +262,16 @@ class SplitBleManager(
                 }
             }
         }
+        val filters = listOf(
+            ScanFilter.Builder()
+                .setManufacturerData(Jc2Uuid.NINTENDO_BLE_MFG_ID, byteArrayOf())
+                .build()
+        )
         val settings = ScanSettings.Builder()
             .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
             .build()
         try {
-            scanner.startScan(null, settings, cb)
+            scanner.startScan(filters, settings, cb)
             activeScanCallback = cb
         } catch (t: Throwable) {
             onLog("[BLE] 扫描启动失败: ${t.message}")
@@ -301,9 +312,16 @@ class SplitBleManager(
             pendingDevices.clear()
             startScan()
 
-            val waitStart = SystemClock.elapsedRealtime()
-            while (running && pendingDevices.isEmpty() && SystemClock.elapsedRealtime() - waitStart < 3000L) {
-                delay(120)
+            while (running && scope.isActive && pendingDevices.isEmpty()) {
+                val curAdapter = bluetoothAdapter
+                if (curAdapter == null || !curAdapter.isEnabled) break
+                val nowBoth = (connectedSides["L"] == true) && (connectedSides["R"] == true)
+                if (nowBoth) break
+                delay(150)
+            }
+            if (!running || !scope.isActive) {
+                stopScan()
+                break
             }
             if (pendingDevices.isNotEmpty()) {
                 val firstFoundAt = SystemClock.elapsedRealtime()
@@ -318,8 +336,12 @@ class SplitBleManager(
                         delay(80)
                     }
                 }
+                stopScan()
+            } else {
+                stopScan()
+                delay(400)
+                continue
             }
-            stopScan()
 
             for (side in listOf("L", "R")) {
                 if (!running) break
@@ -327,9 +349,6 @@ class SplitBleManager(
                 if (connectedSides[side] != true) {
                     connectSide(side, dev)
                 }
-            }
-            if (pendingDevices.isEmpty()) {
-                delay(600)
             }
         }
     }
@@ -633,17 +652,7 @@ class SplitBleManager(
         }
 
         suspend fun writeDescChecked(desc: BluetoothGattDescriptor, bytes: ByteArray): Boolean {
-            return awaitGattOp { g ->
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    g.writeDescriptor(desc, bytes) == BluetoothStatusCodes.SUCCESS
-                } else {
-                    @Suppress("DEPRECATION")
-                    run {
-                        desc.value = bytes
-                        g.writeDescriptor(desc)
-                    }
-                }
-            }
+            return awaitGattOp { g -> writeDescriptorCompat(g, desc, bytes) }
         }
 
         suspend fun subscribeChar(uuid: UUID): Boolean {
@@ -845,6 +854,11 @@ class SplitBleManager(
                 }
             }
         } catch (t: Throwable) {
+            if (t is CancellationException) {
+                established.set(false)
+                cleanupSideState(side, gatt)
+                throw t
+            }
             established.set(false)
             cooldownUntilMs[side] = SystemClock.elapsedRealtime() + 2000L
             cleanupSideState(side, gatt)
@@ -902,37 +916,23 @@ class SplitBleManager(
                     return@withLock false
                 }
                 subscribed = awaitSessionOp(session, 600L) { g ->
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        g.writeDescriptor(cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothStatusCodes.SUCCESS
-                    } else {
-                        @Suppress("DEPRECATION")
-                        run {
-                            cccd.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-                            g.writeDescriptor(cccd)
-                        }
-                    }
+                    writeDescriptorCompat(g, cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
                 }
                 if (!subscribed) return@withLock false
                 withTimeoutOrNull(550L) { pwrDef.await() } != null
             } finally {
-                synchronized(session.opMutex) {
-                    session.setPowerWaiter(null)
-                }
-                if (subscribed && session.linkAlive.get()) {
-                    awaitSessionOp(session, 600L) { g ->
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            g.writeDescriptor(cccd, BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE) == BluetoothStatusCodes.SUCCESS
-                        } else {
-                            @Suppress("DEPRECATION")
-                            run {
-                                cccd.value = BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE
-                                g.writeDescriptor(cccd)
-                            }
+                withContext(NonCancellable) {
+                    synchronized(session.opMutex) {
+                        session.setPowerWaiter(null)
+                    }
+                    if (subscribed && session.linkAlive.get()) {
+                        awaitSessionOp(session, 600L) { g ->
+                            writeDescriptorCompat(g, cccd, BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE)
                         }
                     }
+                    runCatching { session.gatt.setCharacteristicNotification(ch, false) }
+                    session.maintenanceBusy.set(false)
                 }
-                runCatching { session.gatt.setCharacteristicNotification(ch, false) }
-                session.maintenanceBusy.set(false)
             }
         }
     }
@@ -959,17 +959,7 @@ class SplitBleManager(
                             session.setCmdWaiter(waiter)
                         }
                         val wrote = awaitSessionOp(session, 700L) { g ->
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                g.writeCharacteristic(ch, cmdPkt, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) ==
-                                    BluetoothStatusCodes.SUCCESS
-                            } else {
-                                @Suppress("DEPRECATION")
-                                run {
-                                    ch.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-                                    ch.value = cmdPkt
-                                    g.writeCharacteristic(ch)
-                                }
-                            }
+                            writeCharNoResponse(g, ch, cmdPkt)
                         }
                         if (!wrote) {
                             synchronized(session.opMutex) {
@@ -997,6 +987,22 @@ class SplitBleManager(
                 allAck
             } finally {
                 session.maintenanceBusy.set(false)
+            }
+        }
+    }
+
+    private fun writeDescriptorCompat(
+        g: BluetoothGatt,
+        desc: BluetoothGattDescriptor,
+        bytes: ByteArray,
+    ): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            g.writeDescriptor(desc, bytes) == BluetoothStatusCodes.SUCCESS
+        } else {
+            @Suppress("DEPRECATION")
+            run {
+                desc.value = bytes
+                g.writeDescriptor(desc)
             }
         }
     }

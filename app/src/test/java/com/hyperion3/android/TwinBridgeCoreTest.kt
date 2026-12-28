@@ -2,6 +2,7 @@ package com.hyperion3.android
 
 import android.view.KeyEvent
 import android.view.MotionEvent
+import androidx.compose.ui.unit.dp
 import com.hyperion3.android.data.AppConfigStore
 import com.hyperion3.android.model.AppConfig
 import com.hyperion3.android.model.ColorMode
@@ -21,7 +22,13 @@ import com.hyperion3.android.protocol.Ns2Bit
 import com.hyperion3.android.protocol.QuatMotionDecoder
 import com.hyperion3.android.protocol.StickCalibrator
 import com.hyperion3.android.shizuku.UhidXboxGamepad
+import com.hyperion3.android.ui.screens.ISSUES_URL
+import com.hyperion3.android.ui.screens.KOFI_URL
+import com.hyperion3.android.ui.screens.REPO_URL
+import com.hyperion3.android.ui.screens.SPONSOR_URL
+import com.hyperion3.android.ui.theme.resolveHyperionStyle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -69,7 +76,8 @@ class TwinBridgeCoreTest {
         val fL = Jc2Parser.parseReport07Left(pktL, QuatMotionDecoder())
         assertNotNull(fL)
         assertEquals("L", fL!!.side)
-        assertEquals(89, fL.batteryPct)
+        assertEquals(100, fL.batteryPct)
+        assertFalse(fL.charging)
         assertTrue((fL.buttons and Ns2Bit.UP) != 0)
         assertTrue((fL.buttons and Ns2Bit.L) != 0)
         assertTrue((fL.buttons and Ns2Bit.CAPTURE) != 0)
@@ -298,6 +306,10 @@ class TwinBridgeCoreTest {
 
         assertEquals(100 to false, Jc2Parser.decodePowerByte((9 shl 2).toByte()))
         assertEquals(100 to true, Jc2Parser.decodePowerByte(((9 shl 2) or 0x02).toByte()))
+        assertEquals(100 to false, Jc2Parser.decodePowerByte(0x20.toByte()))
+        assertEquals(100 to true, Jc2Parser.decodePowerByte(0x21.toByte()))
+        assertEquals(88 to false, Jc2Parser.decodePowerByte(0x1C.toByte()))
+        assertEquals(50 to false, Jc2Parser.decodePowerByte(0x10.toByte()))
 
         val pktL = ByteArray(60)
         pktL[5] = 0x29
@@ -376,6 +388,28 @@ class TwinBridgeCoreTest {
     }
 
     @Test
+    fun steamStyleUsesRightAngledTokensAndGlassRemainsRounded() {
+        val steamDark = resolveHyperionStyle(UiTheme.STEAM, ColorMode.DARK, GlassVariant.CLEAR, systemDark = true)
+        val steamLight = resolveHyperionStyle(UiTheme.STEAM, ColorMode.LIGHT, GlassVariant.CLEAR, systemDark = false)
+        for (st in listOf(steamDark, steamLight)) {
+            assertFalse(st.isGlass)
+            assertEquals(0.dp, st.cardCorner)
+            assertEquals(0.dp, st.rowCorner)
+            assertEquals(2.dp, st.pillCorner)
+        }
+
+        for (mode in listOf(ColorMode.DARK, ColorMode.LIGHT)) {
+            for (variant in listOf(GlassVariant.CLEAR, GlassVariant.TINTED)) {
+                val st = resolveHyperionStyle(UiTheme.LIQUID_GLASS, mode, variant, systemDark = mode == ColorMode.DARK)
+                assertTrue(st.isGlass)
+                assertEquals(20.dp, st.cardCorner)
+                assertEquals(13.dp, st.rowCorner)
+                assertEquals(24.dp, st.pillCorner)
+            }
+        }
+    }
+
+    @Test
     fun appConfigStoreSanitizesOutOfRangeValues() {
         val dirty = AppConfig(
             physTravel = 9999f,
@@ -450,5 +484,92 @@ class TwinBridgeCoreTest {
         )
         assertTrue(touchCalls > 0)
         assertEquals(1, dsuCalls)
+    }
+
+    @Test
+    fun aboutAndSponsorLinksAreValid() {
+        val base = "https://github.com/Kumari-Yuuki/TwinBridge-Android"
+        assertEquals(base, REPO_URL)
+        assertEquals("$base/issues", ISSUES_URL)
+        assertEquals("$base#sponsor", SPONSOR_URL)
+        assertEquals("https://ko-fi.com/kumariyuuki", KOFI_URL)
+        assertTrue(ISSUES_URL.endsWith("/issues"))
+        assertTrue(SPONSOR_URL.endsWith("#sponsor"))
+    }
+
+    @Test
+    fun outputRouterFusedUhidDispatchHandlesActiveFallbackAndRumble() {
+        var fallbackCalls = 0
+        var fusedCalls = 0
+        var returnCode = -1
+        val rumbleSent = ArrayList<String>()
+        val profile = TouchProfilePresets.builtInProfiles().first()
+
+        val router = OutputRouter(
+            touchEngine = TouchMappingEngine { _, _, _, _, _ -> },
+            gamepadEngine = GamepadKeyEngine({ _, _, _ -> fallbackCalls++ }, { _, _, _, _, _, _, _, _ -> fallbackCalls++ }),
+            screenBoundsProvider = { 2200 to 1080 },
+            profileProvider = { profile },
+            uhidActiveProvider = { error("uhidActiveProvider should not be called when uhidDispatch is set") },
+            uhidUpdate = { error("uhidUpdate should not be called when uhidDispatch is set") },
+            uhidStop = {},
+            rumblePoll = { error("rumblePoll should not be called when uhidDispatch is set") },
+            rumbleSend = { side, _ -> rumbleSent.add(side) },
+            dsuPublish = { _, _, _, _, _, _, _, _, _, _ -> },
+            uhidDispatch = { _, _ ->
+                fusedCalls++
+                returnCode
+            },
+        )
+
+        val cfg = AppConfig(outputMode = OutputMode.SHIZUKU_GAMEPAD, enableRumble = true, dsuEnabled = false)
+        // Active, no rumble
+        returnCode = -1
+        router.dispatch(cfg, true, Ns2Bit.A, 0f, 0f, 0f, 0f, ImuRaw(), 90, false, 10L)
+        assertEquals(1, fusedCalls)
+        assertEquals(0, fallbackCalls)
+        assertTrue(rumbleSent.isEmpty())
+
+        // Active with rumble
+        returnCode = (200 shl 8) or 100
+        router.dispatch(cfg, true, Ns2Bit.A, 0f, 0f, 0f, 0f, ImuRaw(), 90, false, 20L)
+        assertEquals(2, fusedCalls)
+        assertEquals(listOf("L", "R"), rumbleSent)
+
+        // Inactive (-2) falls back to GamepadKeyEngine
+        returnCode = -2
+        router.dispatch(cfg, true, Ns2Bit.B, 0f, 0f, 0f, 0f, ImuRaw(), 90, false, 30L)
+        assertEquals(3, fusedCalls)
+        assertTrue(fallbackCalls > 0)
+    }
+
+    @Test
+    fun gamepadKeyEngineBitmaskAndVerticalStickKeepAlive() {
+        val keys = ArrayList<Pair<Int, Int>>()
+        var joyCalls = 0
+        val gp = GamepadKeyEngine(
+            injectKey = { action, code, _ -> keys.add(action to code) },
+            injectJoystick = { _, _, _, _, _, _, _, _ -> joyCalls++ },
+        )
+        // Pure vertical stick hold should keep re-injecting joystick frames
+        gp.update(Ns2Bit.B, 0f, 0.8f, 0f, 0f, nintendoLayout = false, leftStickAsDpad = false)
+        gp.update(Ns2Bit.B, 0f, 0.8f, 0f, 0f, nintendoLayout = false, leftStickAsDpad = false)
+        assertEquals(2, joyCalls)
+        assertEquals(1, keys.count { it.first == KeyEvent.ACTION_DOWN && it.second == KeyEvent.KEYCODE_BUTTON_A })
+        gp.reset()
+        assertTrue(keys.any { it.first == KeyEvent.ACTION_UP && it.second == KeyEvent.KEYCODE_BUTTON_A })
+    }
+
+    @Test
+    fun touchMappingEngineReleasesPointersOnProfileSwitch() {
+        val actions = ArrayList<Int>()
+        val engine = TouchMappingEngine { action, _, _, _, _ -> actions.add(action and MotionEvent.ACTION_MASK) }
+        val profiles = TouchProfilePresets.builtInProfiles()
+        assertTrue(profiles.size >= 2)
+        engine.update(profiles[0], 2200, 1080, 0f, 0f, 0f, 0f, Ns2Bit.B)
+        assertTrue(actions.contains(MotionEvent.ACTION_DOWN))
+        actions.clear()
+        engine.update(profiles[1], 2200, 1080, 0f, 0f, 0f, 0f, 0)
+        assertTrue(actions.contains(MotionEvent.ACTION_UP))
     }
 }

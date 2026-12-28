@@ -88,7 +88,7 @@ fun AppearanceScreen(
                     )
                     AppearancePreviewCard(
                         title = "Steam 经典",
-                        subtitle = "Big Picture 控制器中心：停靠式侧栏与高对比卡片布局",
+                        subtitle = "客户端设置风格：停靠式直角侧栏与高对比锐利卡片",
                         selected = cfg.uiTheme == UiTheme.STEAM,
                         previewKind = PreviewKind.STYLE_STEAM,
                         isDark = style.isDark,
@@ -109,7 +109,7 @@ fun AppearanceScreen(
                     )
                     AppearancePreviewCard(
                         title = "Steam 经典",
-                        subtitle = "Big Picture 控制器中心：停靠式侧栏与高对比卡片布局",
+                        subtitle = "客户端设置风格：停靠式直角侧栏与高对比锐利卡片",
                         selected = cfg.uiTheme == UiTheme.STEAM,
                         previewKind = PreviewKind.STYLE_STEAM,
                         isDark = style.isDark,
@@ -229,8 +229,9 @@ private fun AppearancePreviewCard(
     compact: Boolean = false,
 ) {
     val style = LocalHyperionStyle.current
-    val shape = RoundedCornerShape(if (style.isGlass) 15.dp else 10.dp)
-    val innerRadius = if (style.isGlass) 10.dp else 7.dp
+    val shape = RoundedCornerShape(if (style.isGlass) 15.dp else 2.dp)
+    val innerRadius = if (style.isGlass) 10.dp else 0.dp
+    val checkShape = if (style.isGlass) CircleShape else RoundedCornerShape(2.dp)
     val borderColor by animateColorAsState(
         targetValue = if (selected) style.primary else style.border,
         animationSpec = tween(200),
@@ -273,7 +274,7 @@ private fun AppearancePreviewCard(
                         .align(Alignment.TopEnd)
                         .padding(6.dp)
                         .size(18.dp)
-                        .clip(CircleShape)
+                        .clip(checkShape)
                         .background(style.primary),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -365,17 +366,21 @@ private fun DrawScope.drawSteamWindowPreview(isDark: Boolean) {
     drawRect(bg)
     drawRect(header, Offset.Zero, Size(size.width, size.height * 0.20f))
     drawRect(rail, Offset(0f, size.height * 0.20f), Size(size.width * 0.26f, size.height * 0.80f))
-    drawRoundRect(
-        color = accent.copy(alpha = 0.35f),
-        topLeft = Offset(size.width * 0.03f, size.height * 0.28f),
-        size = Size(size.width * 0.20f, 12f),
-        cornerRadius = CornerRadius(4f, 4f),
+    drawRect(
+        color = accent.copy(alpha = 0.28f),
+        topLeft = Offset(0f, size.height * 0.28f),
+        size = Size(size.width * 0.26f, 12f),
+    )
+    drawRect(
+        color = accent,
+        topLeft = Offset(0f, size.height * 0.28f),
+        size = Size(3f, 12f),
     )
     val cx = size.width * 0.31f
     val cw = size.width * 0.63f
-    drawRoundRect(card, Offset(cx, size.height * 0.28f), Size(cw, size.height * 0.28f), CornerRadius(6f, 6f))
-    drawRoundRect(card, Offset(cx, size.height * 0.62f), Size(cw, size.height * 0.28f), CornerRadius(6f, 6f))
-    drawRoundRect(accent, Offset(cx + 8f, size.height * 0.37f), Size(cw * 0.42f, 8f), CornerRadius(4f, 4f))
+    drawRect(card, Offset(cx, size.height * 0.28f), Size(cw, size.height * 0.28f))
+    drawRect(card, Offset(cx, size.height * 0.62f), Size(cw, size.height * 0.28f))
+    drawRect(accent, Offset(cx + 8f, size.height * 0.37f), Size(cw * 0.42f, 8f))
 }
 
 private fun DrawScope.drawPolarityPreview(isDark: Boolean) {

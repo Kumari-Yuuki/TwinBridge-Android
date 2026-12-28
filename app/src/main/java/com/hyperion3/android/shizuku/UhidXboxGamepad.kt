@@ -22,6 +22,12 @@ class UhidXboxGamepad {
     var lastError: String = ""
         private set
 
+    private val writeLock = Any()
+    private val inputBuf = ByteArray(6 + INPUT_REPORT_LEN)
+    private val inputBb: ByteBuffer = ByteBuffer.wrap(inputBuf).order(ByteOrder.LITTLE_ENDIAN).apply {
+        putInt(0, UHID_INPUT2)
+        putShort(4, INPUT_REPORT_LEN.toShort())
+    }
     private val pendingRumble = AtomicInteger(-1)
 
     fun isActive(): Boolean = active && fd != null
@@ -32,16 +38,28 @@ class UhidXboxGamepad {
         stop()
         return try {
             val opened = Os.open("/dev/uhid", OsConstants.O_RDWR, 0)
-            val createPkt = buildCreate2Event()
-            writeFully(opened, createPkt, createPkt.size)
-            fd = opened
-            active = true
-            lastError = ""
-            startReaderThread(opened)
-            true
+            try {
+                val createPkt = buildCreate2Event()
+                writeFully(opened, createPkt, createPkt.size)
+                synchronized(writeLock) {
+                    fd = opened
+                    active = true
+                }
+                lastError = ""
+                startReaderThread(opened)
+                true
+            } catch (t: Throwable) {
+                try {
+                    Os.close(opened)
+                } catch (_: Throwable) {
+                }
+                throw t
+            }
         } catch (t: Throwable) {
             lastError = "${t.javaClass.simpleName}: ${t.message}"
-            active = false
+            synchronized(writeLock) {
+                active = false
+            }
             closeQuietly()
             false
         }
@@ -49,9 +67,12 @@ class UhidXboxGamepad {
 
     @Synchronized
     fun stop() {
-        active = false
-        val curFd = fd
-        fd = null
+        val curFd: FileDescriptor?
+        synchronized(writeLock) {
+            active = false
+            curFd = fd
+            fd = null
+        }
         if (curFd != null) {
             try {
                 val destroyPkt = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN)
@@ -85,15 +106,37 @@ class UhidXboxGamepad {
         lt: Float,
         rt: Float,
         hatCode: Int,
-    ) {
-        val curFd = fd ?: return
-        if (!active) return
-        val pkt = buildInput2Event(hidButtons, selectPressed, lx, ly, rx, ry, lt, rt, hatCode)
-        try {
-            Os.write(curFd, pkt, 0, pkt.size)
-        } catch (t: Throwable) {
-            lastError = "${t.javaClass.simpleName}: ${t.message}"
+    ): Boolean {
+        synchronized(writeLock) {
+            val curFd = fd ?: return false
+            if (!active) return false
+            fillInput2Event(inputBuf, inputBb, hidButtons, selectPressed, lx, ly, rx, ry, lt, rt, hatCode)
+            return try {
+                Os.write(curFd, inputBuf, 0, inputBuf.size)
+                true
+            } catch (t: Throwable) {
+                lastError = "${t.javaClass.simpleName}: ${t.message}"
+                false
+            }
         }
+    }
+
+    fun updateAndPollRumble(
+        hidButtons: Int,
+        selectPressed: Boolean,
+        lx: Float,
+        ly: Float,
+        rx: Float,
+        ry: Float,
+        lt: Float,
+        rt: Float,
+        hatCode: Int,
+        pollRumble: Boolean,
+    ): Int {
+        if (!update(hidButtons, selectPressed, lx, ly, rx, ry, lt, rt, hatCode)) {
+            return -2
+        }
+        return if (pollRumble) pendingRumble.getAndSet(-1) else -1
     }
 
     fun pollRumble(): Int = pendingRumble.getAndSet(-1)
@@ -307,7 +350,9 @@ class UhidXboxGamepad {
             return buf
         }
 
-        fun buildInput2Event(
+        internal fun fillInput2Event(
+            buf: ByteArray,
+            bb: ByteBuffer,
             hidButtons: Int,
             selectPressed: Boolean,
             lx: Float,
@@ -317,9 +362,7 @@ class UhidXboxGamepad {
             lt: Float,
             rt: Float,
             hatCode: Int,
-        ): ByteArray {
-            val buf = ByteArray(6 + INPUT_REPORT_LEN)
-            val bb = ByteBuffer.wrap(buf).order(ByteOrder.LITTLE_ENDIAN)
+        ) {
             bb.putInt(0, UHID_INPUT2)
             bb.putShort(4, INPUT_REPORT_LEN.toShort())
 
@@ -343,6 +386,22 @@ class UhidXboxGamepad {
             buf[19] = (hatCode.coerceIn(0, 8) and 0x0F).toByte()
             bb.putShort(20, (hidButtons and 0x7FFF).toShort())
             buf[22] = if (selectPressed) 0x01 else 0x00
+        }
+
+        fun buildInput2Event(
+            hidButtons: Int,
+            selectPressed: Boolean,
+            lx: Float,
+            ly: Float,
+            rx: Float,
+            ry: Float,
+            lt: Float,
+            rt: Float,
+            hatCode: Int,
+        ): ByteArray {
+            val buf = ByteArray(6 + INPUT_REPORT_LEN)
+            val bb = ByteBuffer.wrap(buf).order(ByteOrder.LITTLE_ENDIAN)
+            fillInput2Event(buf, bb, hidButtons, selectPressed, lx, ly, rx, ry, lt, rt, hatCode)
             return buf
         }
     }

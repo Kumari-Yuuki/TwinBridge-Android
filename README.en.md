@@ -13,14 +13,14 @@
 Connect compatible **Switch 2 Joy-Con 2 (L/R)** and third-party split BLE controllers (such as **NYXI Hyperion 3 Ultra**) natively on Android,<br />
 bridging them to a kernel-level virtual **Xbox Wireless Controller (`/dev/uhid`)**, **multi-touch mapper**, and **DSU 6-axis motion server**.
 
-[![Release](https://img.shields.io/badge/release-v2.0.0-00C8F8?style=flat-square&labelColor=0F172A)](../../releases)
+[![Release](https://img.shields.io/badge/release-v2.1.0-00C8F8?style=flat-square&labelColor=0F172A)](../../releases)
 [![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-30D158?style=flat-square&labelColor=0F172A)](LICENSE)
 [![Android](https://img.shields.io/badge/Android-12%2B%20(API%2031)-3DDC84?style=flat-square&labelColor=0F172A)](app/build.gradle.kts)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&labelColor=0F172A)](gradle/libs.versions.toml)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=flat-square&labelColor=0F172A)](app/src/main/java/com/hyperion3/android/ui/)
 [![Shizuku](https://img.shields.io/badge/Privilege-Shizuku%20Rootless-FF5252?style=flat-square&labelColor=0F172A)](https://shizuku.rikka.app/)
 
-[Features](#-features) · [Output Modes](#-output-modes) · [Screenshots](#-screenshots) · [Quick Start](#-quick-start) · [Architecture](#-architecture) · [Build & Test](#-building--testing) · [Disclaimer](#-legal--non-affiliation-disclaimer)
+[Features](#-features) · [Output Modes](#-output-modes) · [Screenshots](#-screenshots) · [Quick Start](#-quick-start) · [Architecture](#-architecture) · [Build & Test](#-building--testing) · [Support](#sponsor) · [Disclaimer](#-legal--non-affiliation-disclaimer)
 
 </div>
 
@@ -34,7 +34,7 @@ bridging them to a kernel-level virtual **Xbox Wireless Controller (`/dev/uhid`)
 - **Dual-Protocol BLE Handshake**
   - Negotiates `Report 0x05` first (sequential `cmdId + subId` ACK matching, automatic retry on `00000000` rejection, feature mask `0x37`), and falls back cleanly to `Report 0x07 / 0x08` when needed, with optical mouse delta parsing.
 - **Accurate Battery Calibration & IMU Self-Healing**
-  - **Battery Fix**: Briefly samples `0x000E` (`NOTIFY`) after connection and every 90 seconds to read firmware `Power Info` (`0–9` level), preventing false `0%` readouts from raw `Report 0x05` voltage scaling.
+  - **Battery Fix**: Briefly samples `0x000E` (`NOTIFY`) after connection and every 90 seconds to read firmware `Power Info` (`0–8` level & charging state), preventing false `0%` readouts from raw `Report 0x05` voltage scaling.
   - **IMU Recovery**: Rejects all-zero IMU frames instead of falsely marking motion ready, and automatically re-sends `0x0C (0x37)` via the watchdog if gyro/accel remain inactive.
 - **Rootless Multi-Mode Output**
   - Uses **Shizuku** to expose a kernel-level `/dev/uhid` virtual Xbox Wireless Controller (`045E:02FD`) or inject native multi-touch events (infinite right-stick camera pan + independent inner/outer foldable presets).
@@ -98,7 +98,7 @@ bridging them to a kernel-level virtual **Xbox Wireless Controller (`/dev/uhid`)
 - *(Optional)* **[Shizuku](https://shizuku.rikka.app/)** (activated rootlessly via Wireless Debugging) for virtual Xbox gamepad and touch mapping
 
 ### 2. Install & Connect
-1. Download and install `TwinBridge-Android-v2.0.0.apk` from GitHub Releases (or build from source below).
+1. Download and install `TwinBridge-Android-v2.1.0-release.apk` from GitHub Releases (or build from source below).
 2. Grant **Bluetooth Scan / Connect / Notification** permissions (plus **Display over other apps** if using the overlay touch layout editor).
 3. **For Virtual Gamepad / Touch Mapping**: start Shizuku, then tap **Authorize Shizuku** on the Overview tab.
 4. Tap **Start BLE Scan**, wake both controller halves (press any button, or hold SYNC for pairing broadcast on first use), and wait a few seconds to connect.
@@ -192,6 +192,36 @@ TwinBridge-Android/
 # app\build\outputs\apk\debug\app-debug.apk
 # app\build\outputs\apk\release\app-release-unsigned.apk (when signing env vars are unset)
 ```
+
+---
+
+<a id="sponsor"></a>
+## ☕ Support & Sponsorship
+
+TwinBridge is free and open-source software licensed under **GPL-3.0**, maintained in spare time. If it saves you time pairing split controllers on Android without root, consider leaving a ⭐ **Star** or supporting ongoing development:
+
+- **International · Ko-fi**: [https://ko-fi.com/kumariyuuki](https://ko-fi.com/kumariyuuki)
+
+<details>
+<summary><b>WeChat Pay / Alipay QR Codes</b></summary>
+<br/>
+<div align="center">
+<table>
+  <tr>
+    <td align="center">
+      <img src="https://cdn.jsdelivr.net/gh/Kumari-Yuuki/TwinBridge-Android@main/docs/assets/sponsor-wechat.png" width="200" alt="WeChat Pay QR" /><br/>
+      <sub><b>WeChat Pay</b></sub>
+    </td>
+    <td align="center">
+      <img src="https://cdn.jsdelivr.net/gh/Kumari-Yuuki/TwinBridge-Android@main/docs/assets/sponsor-alipay.png" width="200" alt="Alipay QR" /><br/>
+      <sub><b>Alipay</b></sub>
+    </td>
+  </tr>
+</table>
+</div>
+</details>
+
+> Sponsorship is entirely voluntary and comes with no commercial obligations; all features of TwinBridge remain free under GPL-3.0.
 
 ---
 

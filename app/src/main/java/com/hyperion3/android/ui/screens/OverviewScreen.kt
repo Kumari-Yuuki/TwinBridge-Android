@@ -72,7 +72,7 @@ fun OverviewScreen(
             Button(
                 onClick = onRequestBlePermissions,
                 colors = ButtonDefaults.buttonColors(containerColor = style.warning),
-                shape = RoundedCornerShape(if (style.isGlass) 13.dp else 9.dp),
+                shape = RoundedCornerShape(if (style.isGlass) 13.dp else 2.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("第一步：授予蓝牙扫描与通知权限", color = Color.Black, fontWeight = FontWeight.Bold)
@@ -83,7 +83,7 @@ fun OverviewScreen(
         Button(
             onClick = { onToggleService(!uiState.serviceRunning) },
             enabled = hasBlePermissions,
-            shape = RoundedCornerShape(if (style.isGlass) 13.dp else 9.dp),
+            shape = RoundedCornerShape(if (style.isGlass) 13.dp else 2.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (uiState.serviceRunning) style.danger else style.success,
             ),
@@ -132,7 +132,7 @@ fun OverviewScreen(
                         OutlinedButton(
                             onClick = onLaunchShizuku,
                             border = BorderStroke(1.dp, style.border),
-                            shape = RoundedCornerShape(if (style.isGlass) 11.dp else 8.dp),
+                            shape = RoundedCornerShape(if (style.isGlass) 11.dp else 2.dp),
                         ) {
                             Text(
                                 text = "打开 Shizuku",
@@ -144,7 +144,7 @@ fun OverviewScreen(
                     if (!uiState.shizuku.serviceBound) {
                         Button(
                             onClick = onRequestShizukuPermission,
-                            shape = RoundedCornerShape(if (style.isGlass) 11.dp else 8.dp),
+                            shape = RoundedCornerShape(if (style.isGlass) 11.dp else 2.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = style.primary),
                         ) {
                             Text(
@@ -223,7 +223,7 @@ fun OverviewScreen(
             OutlinedButton(
                 onClick = onRequestOverlayPermission,
                 border = BorderStroke(1.dp, style.warning.copy(alpha = 0.65f)),
-                shape = RoundedCornerShape(if (style.isGlass) 13.dp else 9.dp),
+                shape = RoundedCornerShape(if (style.isGlass) 13.dp else 2.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("授予悬浮窗权限（编辑触屏键位）", color = style.warning, fontWeight = FontWeight.Medium)
@@ -231,7 +231,7 @@ fun OverviewScreen(
         } else {
             Button(
                 onClick = onToggleOverlayEditor,
-                shape = RoundedCornerShape(if (style.isGlass) 13.dp else 9.dp),
+                shape = RoundedCornerShape(if (style.isGlass) 13.dp else 2.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (uiState.overlayEditing) style.danger else style.primary,
                 ),
@@ -287,7 +287,7 @@ private fun SideStatusCard(
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                 )
-                val pillShape = RoundedCornerShape(12.dp)
+                val pillShape = RoundedCornerShape(if (style.isGlass) 12.dp else 2.dp)
                 Box(
                     modifier = Modifier
                         .background(dotColor.copy(alpha = 0.14f), pillShape)
@@ -299,7 +299,7 @@ private fun SideStatusCard(
             }
 
             if (side.protocolLabel.isNotBlank()) {
-                val protoShape = RoundedCornerShape(8.dp)
+                val protoShape = RoundedCornerShape(if (style.isGlass) 8.dp else 2.dp)
                 Box(
                     modifier = Modifier
                         .background(style.primarySoft, protoShape)

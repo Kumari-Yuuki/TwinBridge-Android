@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hyperion3.android.model.AppConfig
 import com.hyperion3.android.model.BridgeUiState
 import com.hyperion3.android.model.ColorMode
@@ -54,13 +55,13 @@ import kotlinx.coroutines.flow.StateFlow
 @Composable
 fun MainScreen(
     repo: BridgeRepository,
-    uiState: BridgeUiState,
     hasBlePermissions: Boolean,
     hasOverlayPermission: Boolean,
     onRequestBlePermissions: () -> Unit,
     onRequestOverlayPermission: () -> Unit,
     onToggleService: (start: Boolean) -> Unit,
 ) {
+    val uiState by repo.state.collectAsStateWithLifecycle()
     MainScreenContent(
         uiState = uiState,
         telemetryFlow = repo.telemetry,
@@ -160,14 +161,18 @@ fun MainScreenContent(
                         AnimatedContent(
                             targetState = selectedTab,
                             transitionSpec = {
-                                val forward = targetState > initialState
-                                val specOffset = tween<IntOffset>(220, easing = FastOutSlowInEasing)
-                                val specAlpha = tween<Float>(200, easing = FastOutSlowInEasing)
-                                (fadeIn(specAlpha) + slideInHorizontally(specOffset) { width ->
-                                    if (forward) width / 14 else -width / 14
-                                }) togetherWith (fadeOut(specAlpha) + slideOutHorizontally(specOffset) { width ->
-                                    if (forward) -width / 14 else width / 14
-                                })
+                                if (!style.isGlass) {
+                                    fadeIn(tween(150, easing = FastOutSlowInEasing)) togetherWith
+                                        fadeOut(tween(110, easing = FastOutSlowInEasing))
+                                } else {
+                                    val forward = targetState > initialState
+                                    val specOffset = tween<IntOffset>(185, easing = FastOutSlowInEasing)
+                                    (fadeIn(tween(185, easing = FastOutSlowInEasing)) + slideInHorizontally(specOffset) { width ->
+                                        if (forward) width / 22 else -width / 22
+                                    }) togetherWith (fadeOut(tween(145, easing = FastOutSlowInEasing)) + slideOutHorizontally(specOffset) { width ->
+                                        if (forward) -width / 22 else width / 22
+                                    })
+                                }
                             },
                             label = "tabTransition",
                         ) { tab ->

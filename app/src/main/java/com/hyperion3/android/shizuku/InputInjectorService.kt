@@ -15,9 +15,38 @@ import kotlin.system.exitProcess
 
 @Keep
 class InputInjectorService() : IInputInjector.Stub() {
+    @Volatile
     private var inputManagerObj: Any? = null
+
+    @Volatile
     private var injectMethod: Method? = null
+
+    @Volatile
+    private var initAttempted = false
+
+    private val injectLock = Any()
+
+    @Volatile
     private var touchDownTimeMs: Long = 0L
+
+    private val touchProps = Array(MAX_POINTERS) {
+        MotionEvent.PointerProperties().apply {
+            toolType = MotionEvent.TOOL_TYPE_FINGER
+        }
+    }
+    private val touchCoords = Array(MAX_POINTERS) {
+        MotionEvent.PointerCoords().apply {
+            pressure = 1.0f
+            size = 1.0f
+        }
+    }
+    private val joyProps = arrayOf(
+        MotionEvent.PointerProperties().apply {
+            id = 0
+            toolType = MotionEvent.TOOL_TYPE_UNKNOWN
+        }
+    )
+    private val joyCoords = arrayOf(MotionEvent.PointerCoords())
     private val uhidGamepad = UhidXboxGamepad()
 
     init {
@@ -26,6 +55,7 @@ class InputInjectorService() : IInputInjector.Stub() {
 
     @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
     private fun initInjector() {
+        initAttempted = true
         try {
             // Android 14/15 moved getInstance()/injectInputEvent to InputManagerGlobal
             val imgClass = Class.forName("android.hardware.input.InputManagerGlobal")
@@ -58,10 +88,13 @@ class InputInjectorService() : IInputInjector.Stub() {
     }
 
     private fun ensureInjector(): Boolean {
-        if (inputManagerObj == null || injectMethod == null) {
-            initInjector()
+        if (inputManagerObj != null && injectMethod != null) return true
+        synchronized(injectLock) {
+            if (!initAttempted) {
+                initInjector()
+            }
+            return inputManagerObj != null && injectMethod != null
         }
-        return inputManagerObj != null && injectMethod != null
     }
 
     override fun ping(): Boolean = ensureInjector()
@@ -97,53 +130,46 @@ class InputInjectorService() : IInputInjector.Stub() {
         ys: FloatArray,
     ) {
         if (!ensureInjector() || pointerCount <= 0) return
-        val n = minOf(pointerCount, pointerIds.size, xs.size, ys.size)
+        val n = minOf(pointerCount, pointerIds.size, xs.size, ys.size, MAX_POINTERS)
         if (n <= 0) return
 
-        val now = SystemClock.uptimeMillis()
-        val masked = action and MotionEvent.ACTION_MASK
-        if (masked == MotionEvent.ACTION_DOWN || touchDownTimeMs <= 0L) {
-            touchDownTimeMs = now
-        }
-
-        val props = Array(n) { idx ->
-            MotionEvent.PointerProperties().apply {
-                id = pointerIds[idx]
-                toolType = MotionEvent.TOOL_TYPE_FINGER
+        synchronized(injectLock) {
+            val now = SystemClock.uptimeMillis()
+            val masked = action and MotionEvent.ACTION_MASK
+            if (masked == MotionEvent.ACTION_DOWN || touchDownTimeMs <= 0L) {
+                touchDownTimeMs = now
             }
-        }
-        val coords = Array(n) { idx ->
-            MotionEvent.PointerCoords().apply {
-                x = xs[idx]
-                y = ys[idx]
-                pressure = 1.0f
-                size = 1.0f
-            }
-        }
 
-        val ev = MotionEvent.obtain(
-            touchDownTimeMs,
-            now,
-            action,
-            n,
-            props,
-            coords,
-            0,
-            0,
-            1.0f,
-            1.0f,
-            0,
-            0,
-            InputDevice.SOURCE_TOUCHSCREEN,
-            0,
-        ) ?: return
-        try {
-            injectMethod?.invoke(inputManagerObj, ev, INJECT_MODE_ASYNC)
-        } catch (_: Throwable) {
-        } finally {
-            ev.recycle()
-            if (masked == MotionEvent.ACTION_UP || masked == MotionEvent.ACTION_CANCEL) {
-                touchDownTimeMs = 0L
+            for (idx in 0 until n) {
+                touchProps[idx].id = pointerIds[idx]
+                touchCoords[idx].x = xs[idx]
+                touchCoords[idx].y = ys[idx]
+            }
+
+            val ev = MotionEvent.obtain(
+                touchDownTimeMs,
+                now,
+                action,
+                n,
+                touchProps,
+                touchCoords,
+                0,
+                0,
+                1.0f,
+                1.0f,
+                0,
+                0,
+                InputDevice.SOURCE_TOUCHSCREEN,
+                0,
+            ) ?: return
+            try {
+                injectMethod?.invoke(inputManagerObj, ev, INJECT_MODE_ASYNC)
+            } catch (_: Throwable) {
+            } finally {
+                ev.recycle()
+                if (masked == MotionEvent.ACTION_UP || masked == MotionEvent.ACTION_CANCEL) {
+                    touchDownTimeMs = 0L
+                }
             }
         }
     }
@@ -159,48 +185,42 @@ class InputInjectorService() : IInputInjector.Stub() {
         hatY: Float,
     ) {
         if (!ensureInjector()) return
-        val now = SystemClock.uptimeMillis()
-        val props = arrayOf(
-            MotionEvent.PointerProperties().apply {
-                id = 0
-                toolType = MotionEvent.TOOL_TYPE_UNKNOWN
+        synchronized(injectLock) {
+            val now = SystemClock.uptimeMillis()
+            val jc = joyCoords[0]
+            jc.setAxisValue(MotionEvent.AXIS_X, lx)
+            jc.setAxisValue(MotionEvent.AXIS_Y, ly)
+            jc.setAxisValue(MotionEvent.AXIS_Z, rx)
+            jc.setAxisValue(MotionEvent.AXIS_RZ, ry)
+            jc.setAxisValue(MotionEvent.AXIS_LTRIGGER, lt)
+            jc.setAxisValue(MotionEvent.AXIS_RTRIGGER, rt)
+            jc.setAxisValue(MotionEvent.AXIS_BRAKE, lt)
+            jc.setAxisValue(MotionEvent.AXIS_GAS, rt)
+            jc.setAxisValue(MotionEvent.AXIS_HAT_X, hatX)
+            jc.setAxisValue(MotionEvent.AXIS_HAT_Y, hatY)
+
+            val ev = MotionEvent.obtain(
+                now,
+                now,
+                MotionEvent.ACTION_MOVE,
+                1,
+                joyProps,
+                joyCoords,
+                0,
+                0,
+                1.0f,
+                1.0f,
+                0,
+                0,
+                InputDevice.SOURCE_JOYSTICK,
+                0,
+            ) ?: return
+            try {
+                injectMethod?.invoke(inputManagerObj, ev, INJECT_MODE_ASYNC)
+            } catch (_: Throwable) {
+            } finally {
+                ev.recycle()
             }
-        )
-        val coords = arrayOf(
-            MotionEvent.PointerCoords().apply {
-                setAxisValue(MotionEvent.AXIS_X, lx)
-                setAxisValue(MotionEvent.AXIS_Y, ly)
-                setAxisValue(MotionEvent.AXIS_Z, rx)
-                setAxisValue(MotionEvent.AXIS_RZ, ry)
-                setAxisValue(MotionEvent.AXIS_LTRIGGER, lt)
-                setAxisValue(MotionEvent.AXIS_RTRIGGER, rt)
-                setAxisValue(MotionEvent.AXIS_BRAKE, lt)
-                setAxisValue(MotionEvent.AXIS_GAS, rt)
-                setAxisValue(MotionEvent.AXIS_HAT_X, hatX)
-                setAxisValue(MotionEvent.AXIS_HAT_Y, hatY)
-            }
-        )
-        val ev = MotionEvent.obtain(
-            now,
-            now,
-            MotionEvent.ACTION_MOVE,
-            1,
-            props,
-            coords,
-            0,
-            0,
-            1.0f,
-            1.0f,
-            0,
-            0,
-            InputDevice.SOURCE_JOYSTICK,
-            0,
-        ) ?: return
-        try {
-            injectMethod?.invoke(inputManagerObj, ev, INJECT_MODE_ASYNC)
-        } catch (_: Throwable) {
-        } finally {
-            ev.recycle()
         }
     }
 
@@ -228,6 +248,30 @@ class InputInjectorService() : IInputInjector.Stub() {
         uhidGamepad.update(hidButtons, selectPressed, lx, ly, rx, ry, lt, rt, hatCode)
     }
 
+    override fun updateVirtualGamepadAndPollRumble(
+        hidButtons: Int,
+        selectPressed: Boolean,
+        lx: Float,
+        ly: Float,
+        rx: Float,
+        ry: Float,
+        lt: Float,
+        rt: Float,
+        hatCode: Int,
+        pollRumble: Boolean,
+    ): Int = uhidGamepad.updateAndPollRumble(
+        hidButtons,
+        selectPressed,
+        lx,
+        ly,
+        rx,
+        ry,
+        lt,
+        rt,
+        hatCode,
+        pollRumble,
+    )
+
     override fun pollRumble(): Int = uhidGamepad.pollRumble()
 
     override fun destroy() {
@@ -237,5 +281,6 @@ class InputInjectorService() : IInputInjector.Stub() {
 
     companion object {
         private const val INJECT_MODE_ASYNC = 0
+        private const val MAX_POINTERS = 10
     }
 }

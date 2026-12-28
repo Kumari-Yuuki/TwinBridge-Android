@@ -20,6 +20,7 @@ class TouchMappingEngine(
     private var camX = 0f
     private var camY = 0f
     private var prevButtons = 0
+    private var lastProfileId: String? = null
 
     @Synchronized
     fun reset() {
@@ -46,29 +47,44 @@ class TouchMappingEngine(
         cameraSpeedPx: Float = 26f,
     ) {
         if (widthPx <= 0 || heightPx <= 0) return
+        if (lastProfileId != null && lastProfileId != profile.id) {
+            reset()
+        }
+        lastProfileId = profile.id
         val w = widthPx.toFloat()
         val h = heightPx.toFloat()
         val minDim = minOf(w, h)
         val widgets = profile.widgetsForScreen(widthPx, heightPx)
 
-        // 1. Buttons first
-        widgets.forEachIndexed { idx, widget ->
-            if (widget.kind != WidgetKind.BUTTON || widget.buttonBit == 0) return@forEachIndexed
-            val pid = BUTTON_PID_BASE + idx
-            val isDown = (buttons and widget.buttonBit) != 0
-            val wasDown = (prevButtons and widget.buttonBit) != 0
-            val tx = widget.xNorm * w
-            val ty = widget.yNorm * h
-            if (isDown && !wasDown) {
-                emitPointerDown(pid, tx, ty)
-            } else if (!isDown && wasDown) {
-                emitPointerUp(pid)
+        // Single pass: process buttons and locate stick/camera widgets
+        var lsWidget: TouchWidget? = null
+        var rsWidget: TouchWidget? = null
+        var camWidget: TouchWidget? = null
+        for (idx in widgets.indices) {
+            val widget = widgets[idx]
+            when (widget.kind) {
+                WidgetKind.BUTTON -> {
+                    if (widget.buttonBit != 0) {
+                        val pid = BUTTON_PID_BASE + idx
+                        val isDown = (buttons and widget.buttonBit) != 0
+                        val wasDown = (prevButtons and widget.buttonBit) != 0
+                        val tx = widget.xNorm * w
+                        val ty = widget.yNorm * h
+                        if (isDown && !wasDown) {
+                            emitPointerDown(pid, tx, ty)
+                        } else if (!isDown && wasDown) {
+                            emitPointerUp(pid)
+                        }
+                    }
+                }
+                WidgetKind.LEFT_STICK -> if (lsWidget == null) lsWidget = widget
+                WidgetKind.RIGHT_STICK -> if (rsWidget == null) rsWidget = widget
+                WidgetKind.RIGHT_CAMERA -> if (camWidget == null) camWidget = widget
             }
         }
         prevButtons = buttons
 
         // 2. Left stick drag
-        val lsWidget = widgets.firstOrNull { it.kind == WidgetKind.LEFT_STICK }
         if (lsWidget != null) {
             val mag = hypot(lx.toDouble(), ly.toDouble()).toFloat()
             val cx = lsWidget.xNorm * w
@@ -92,7 +108,6 @@ class TouchMappingEngine(
         }
 
         // 3. Right stick direct drag (MOBA etc.)
-        val rsWidget = widgets.firstOrNull { it.kind == WidgetKind.RIGHT_STICK }
         if (rsWidget != null) {
             val mag = hypot(rx.toDouble(), ry.toDouble()).toFloat()
             val cx = rsWidget.xNorm * w
@@ -116,7 +131,6 @@ class TouchMappingEngine(
         }
 
         // 4. Right stick continuous camera pan with auto-recenter at boundary
-        val camWidget = widgets.firstOrNull { it.kind == WidgetKind.RIGHT_CAMERA }
         if (camWidget != null) {
             val mag = hypot(rx.toDouble(), ry.toDouble()).toFloat()
             val anchorX = camWidget.xNorm * w

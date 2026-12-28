@@ -17,6 +17,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,6 +26,8 @@ import com.hyperion3.android.service.BridgeRepository
 import com.hyperion3.android.service.HyperionBridgeService
 import com.hyperion3.android.ui.MainScreen
 import com.hyperion3.android.ui.theme.HyperionTheme
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 class MainActivity : ComponentActivity() {
     private var hasBlePermissions by mutableStateOf(false)
@@ -49,10 +52,20 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            val uiState by repo.state.collectAsStateWithLifecycle()
-            val cfg = uiState.config
+            val themeCfg by remember(repo) {
+                repo.state
+                    .map { Triple(it.config.uiTheme, it.config.colorMode, it.config.glassVariant) }
+                    .distinctUntilChanged()
+            }.collectAsStateWithLifecycle(
+                initialValue = Triple(
+                    repo.state.value.config.uiTheme,
+                    repo.state.value.config.colorMode,
+                    repo.state.value.config.glassVariant,
+                )
+            )
+            val (uiTheme, colorMode, glassVariant) = themeCfg
             val sysDark = isSystemInDarkTheme()
-            val isDark = when (cfg.colorMode) {
+            val isDark = when (colorMode) {
                 ColorMode.DARK -> true
                 ColorMode.LIGHT -> false
                 ColorMode.SYSTEM -> sysDark
@@ -68,13 +81,12 @@ class MainActivity : ComponentActivity() {
             }
 
             HyperionTheme(
-                uiTheme = cfg.uiTheme,
-                colorMode = cfg.colorMode,
-                glassVariant = cfg.glassVariant,
+                uiTheme = uiTheme,
+                colorMode = colorMode,
+                glassVariant = glassVariant,
             ) {
                 MainScreen(
                     repo = repo,
-                    uiState = uiState,
                     hasBlePermissions = hasBlePermissions,
                     hasOverlayPermission = hasOverlayPermission,
                     onRequestBlePermissions = ::requestRequiredPermissions,
@@ -122,6 +134,6 @@ class MainActivity : ComponentActivity() {
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
             Uri.parse("package:$packageName"),
         )
-        startActivity(intent)
+        runCatching { startActivity(intent) }
     }
 }
