@@ -14,6 +14,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.hyperion3.android.i18n.AppLocaleHolder
 import com.hyperion3.android.output.TouchProfile
 import com.hyperion3.android.output.TouchWidget
 import com.hyperion3.android.output.WidgetKind
@@ -73,14 +74,15 @@ class OverlayEditorController(
             for (i in container.childCount - 1 downTo 1) {
                 container.removeViewAt(i)
             }
-            val screenLabel = if (editingInner) "内屏布局" else "外屏布局"
-            titleText.text = "${profile.name} ($screenLabel) · 拖动键位到游戏按钮上"
+            val s = AppLocaleHolder.currentStrings()
+            val screenLabel = if (editingInner) s.overlayInnerLayout else s.overlayOuterLayout
+            titleText.text = "${s.profileName(profile.id, profile.name)} ($screenLabel) · ${s.overlayDragHint}"
 
             workingWidgets.forEachIndexed { idx, w ->
                 val isStick = w.kind != WidgetKind.BUTTON
                 val diameter = ((if (isStick) 88 else 58) * density).roundToInt()
                 val badge = TextView(context).apply {
-                    text = w.label
+                    text = s.touchWidgetLabel(profile.id, w.id, w.label)
                     gravity = Gravity.CENTER
                     textSize = if (isStick) 11f else 10.5f
                     setTextColor(Color.WHITE)
@@ -150,16 +152,17 @@ class OverlayEditorController(
             }
         }
 
-        val btnPreset = makeActionBtn("切换预设", Color.rgb(42, 71, 94)) {
+        val s = AppLocaleHolder.currentStrings()
+        val btnPreset = makeActionBtn(s.overlayBtnSwitchPreset, Color.rgb(42, 71, 94)) {
             val next = onCyclePreset()
             rebuildNodes(next)
         }
-        val btnSave = makeActionBtn("保存布局", Color.rgb(89, 191, 64)) {
+        val btnSave = makeActionBtn(s.overlayBtnSaveLayout, Color.rgb(89, 191, 64)) {
             val cur = activeProfile ?: return@makeActionBtn
             onSaveProfile(cur.withUpdatedWidgets(editingInner, workingWidgets.toList()))
             dismiss()
         }
-        val btnClose = makeActionBtn("退出", Color.rgb(185, 65, 65)) {
+        val btnClose = makeActionBtn(s.overlayBtnExit, Color.rgb(185, 65, 65)) {
             dismiss()
         }
 

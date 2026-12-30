@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.IBinder
 import com.hyperion3.android.MainActivity
 import com.hyperion3.android.R
+import com.hyperion3.android.i18n.AppLocaleHolder
 
 /**
  * Thin Android Foreground Service shell keeping the BLE & Shizuku bridge alive
@@ -30,10 +31,11 @@ class HyperionBridgeService : Service() {
                 return START_NOT_STICKY
             }
             else -> {
+                val s = AppLocaleHolder.currentStrings()
                 val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    "TwinBridge 手柄桥接服务",
+                    s.notifChannelName,
                     NotificationManager.IMPORTANCE_LOW,
                 )
                 nm.createNotificationChannel(channel)
@@ -46,8 +48,8 @@ class HyperionBridgeService : Service() {
                     PendingIntent.FLAG_IMMUTABLE,
                 )
                 val notification = Notification.Builder(this, CHANNEL_ID)
-                    .setContentTitle("TwinBridge 分体手柄运行中")
-                    .setContentText("Switch 2 BLE + Shizuku/DSU 后台低延迟桥接")
+                    .setContentTitle(s.notifTitle)
+                    .setContentText(s.notifText)
                     .setSmallIcon(R.mipmap.ic_launcher)
                     .setContentIntent(openPi)
                     .setOngoing(true)
@@ -60,7 +62,7 @@ class HyperionBridgeService : Service() {
                     }
                     repo.startBridge()
                 } catch (t: Throwable) {
-                    repo.appendLog("[服务] 前台启动失败（请确认蓝牙权限）: ${t.message}")
+                    repo.appendLog("${s.logServiceStartFailedPrefix}${t.message}")
                     stopSelf()
                     return START_NOT_STICKY
                 }

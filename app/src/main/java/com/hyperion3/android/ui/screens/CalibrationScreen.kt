@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hyperion3.android.i18n.LocalAppStrings
 import com.hyperion3.android.model.AppConfig
 import com.hyperion3.android.model.BridgeUiState
 import com.hyperion3.android.output.TouchProfile
@@ -40,28 +41,29 @@ fun CalibrationRumbleScreen(
 ) {
     val cfg = uiState.config
     val style = LocalHyperionStyle.current
+    val s = LocalAppStrings.current
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SectionCard(
-            title = "摇杆手感与校准",
-            subtitle = "严格按设定 phys_travel 满幅缩放（已避免回弹行程锁死），默认低死区 0.02。",
+            title = s.stickTuningTitle,
+            subtitle = s.stickTuningSubtitle,
         ) {
             LabeledSlider(
-                label = "物理行程标定 (phys_travel)",
+                label = s.sliderPhysTravel,
                 valueText = "${cfg.physTravel.roundToInt()} LSB",
                 value = cfg.physTravel,
                 range = 500f..1600f,
                 onValueChange = { v -> onUpdateConfig { copy(physTravel = (v / 10f).roundToInt() * 10f) } },
             )
             LabeledSlider(
-                label = "2D 圆形径向死区 (Deadzone)",
+                label = s.sliderDeadzone,
                 valueText = "%.2f".format(cfg.deadzone),
                 value = cfg.deadzone,
                 range = 0.0f..0.30f,
                 onValueChange = { v -> onUpdateConfig { copy(deadzone = (v * 100f).roundToInt() / 100f) } },
             )
             LabeledSlider(
-                label = "响应曲线指数 (Gamma)",
+                label = s.sliderGamma,
                 valueText = "%.2f".format(cfg.responseCurve),
                 value = cfg.responseCurve,
                 range = 0.50f..2.20f,
@@ -73,15 +75,15 @@ fun CalibrationRumbleScreen(
                 shape = RoundedCornerShape(if (style.isGlass) 13.dp else 2.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = style.primary),
             ) {
-                Text("重新捕获静止中心", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(s.btnRecalibrateCenter, color = Color.White, fontWeight = FontWeight.SemiBold)
             }
         }
 
         SectionCard(
-            title = "按键、触屏映射预设与模拟器选项",
-            subtitle = "GL / GR 背键请使用手柄板载 T + GL/GR 或 KeyLinker 映射到任意常规键。",
+            title = s.presetsCardTitle,
+            subtitle = s.presetsCardSubtitle,
         ) {
-            Text("触屏预设方案 (Shizuku 触屏模式)", color = style.textSecondary, fontSize = 12.5.sp)
+            Text(s.presetsLabel, color = style.textSecondary, fontSize = 12.5.sp)
             Spacer(Modifier.height(6.dp))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -92,7 +94,7 @@ fun CalibrationRumbleScreen(
                     FilterChip(
                         selected = selected,
                         onClick = { onUpdateConfig { copy(activeProfileId = p.id) } },
-                        label = { Text(p.name, fontSize = 12.5.sp) },
+                        label = { Text(s.profileName(p.id, p.name), fontSize = 12.5.sp) },
                         shape = RoundedCornerShape(if (style.isGlass) 12.dp else 2.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = style.bgInset,
@@ -111,33 +113,33 @@ fun CalibrationRumbleScreen(
             }
             Spacer(Modifier.height(10.dp))
             LabeledSlider(
-                label = "右摇杆视角滑动速度",
-                valueText = "${cfg.cameraSpeedPx.roundToInt()} px/帧",
+                label = s.sliderCameraSpeed,
+                valueText = "${cfg.cameraSpeedPx.roundToInt()} ${s.cameraSpeedUnit}",
                 value = cfg.cameraSpeedPx,
                 range = 8f..65f,
                 onValueChange = { v -> onUpdateConfig { copy(cameraSpeedPx = v.roundToInt().toFloat()) } },
             )
             SettingSwitchRow(
-                title = "任天堂 ABXY 文字位置 (A=A / B=B)",
-                subtitle = "关闭时按 Xbox 手柄物理键位布局（下=确认 A / 右=返回 B）",
+                title = s.switchNintendoLayoutTitle,
+                subtitle = s.switchNintendoLayoutSubtitle,
                 checked = cfg.nintendoLayout,
                 onCheckedChange = { c -> onUpdateConfig { copy(nintendoLayout = c) } },
             )
             SettingSwitchRow(
-                title = "左摇杆同步映射十字键（复古街机模式）",
-                subtitle = "仅在 Shizuku 模拟器按键模式生效：方便老式 2D 游戏用摇杆走位",
+                title = s.switchLeftStickDpadTitle,
+                subtitle = s.switchLeftStickDpadSubtitle,
                 checked = cfg.leftStickAsDpad,
                 onCheckedChange = { c -> onUpdateConfig { copy(leftStickAsDpad = c) } },
             )
         }
 
         SectionCard(
-            title = "HD 震动 2 测试工坊",
-            subtitle = "GATT 0x0012 3 子帧高频/低频独立调制测试",
+            title = s.rumbleCardTitle,
+            subtitle = s.rumbleCardSubtitle,
         ) {
             SettingSwitchRow(
-                title = "启用 HD 震动 2",
-                subtitle = "支持测试脉冲和清脆 LRA 触觉点击",
+                title = s.switchRumbleTitle,
+                subtitle = s.switchRumbleSubtitle,
                 checked = cfg.enableRumble,
                 onCheckedChange = { c -> onUpdateConfig { copy(enableRumble = c) } },
             )
@@ -147,10 +149,10 @@ fun CalibrationRumbleScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 for ((kind, label) in listOf(
-                    "left" to "左手脉冲",
-                    "right" to "右手脉冲",
-                    "stereo" to "双侧立体声",
-                    "click" to "LRA 清脆点击",
+                    "left" to s.rumbleLeftPulse,
+                    "right" to s.rumbleRightPulse,
+                    "stereo" to s.rumbleStereo,
+                    "click" to s.rumbleClick,
                 )) {
                     OutlinedButton(
                         onClick = { onRumbleTest(kind) },

@@ -5,7 +5,9 @@ import android.os.SystemClock
 import android.view.WindowManager
 import com.hyperion3.android.ble.SplitBleManager
 import com.hyperion3.android.data.AppConfigStore
+import com.hyperion3.android.i18n.AppLocaleHolder
 import com.hyperion3.android.model.AppConfig
+import com.hyperion3.android.model.AppLanguage
 import com.hyperion3.android.model.BridgeUiState
 import com.hyperion3.android.model.LiveTelemetryState
 import com.hyperion3.android.model.OutputMode
@@ -180,7 +182,7 @@ class BridgeRepository private constructor(private val appContext: Context) {
         onSaveProfile = { updated ->
             profiles[updated.id] = updated
             profileStore.saveAll(profiles)
-            appendLog("[悬浮窗] 已保存键位方案: ${updated.name}")
+            appendLog("${AppLocaleHolder.currentStrings().logOverlaySavedPrefix}${AppLocaleHolder.currentStrings().profileName(updated.id, updated.name)}")
             updateConfig { copy(activeProfileId = updated.id) }
         },
         onCyclePreset = {
@@ -197,9 +199,26 @@ class BridgeRepository private constructor(private val appContext: Context) {
 
     init {
         val cfg = _state.value.config
-        applyCalibrationConfig(cfg)
+        val osLang = AppLocaleHolder.readSystemPerAppLocale(appContext)
+        val effectiveCfg = when {
+            osLang != null && osLang != AppLanguage.SYSTEM && osLang != cfg.appLanguage -> {
+                val updated = cfg.copy(appLanguage = osLang)
+                configStore.save(updated)
+                updated
+            }
+            osLang == AppLanguage.SYSTEM && cfg.appLanguage != AppLanguage.SYSTEM -> {
+                AppLocaleHolder.syncSystemPerAppLocale(appContext, cfg.appLanguage)
+                cfg
+            }
+            else -> cfg
+        }
+        AppLocaleHolder.currentLanguage = effectiveCfg.appLanguage
+        if (effectiveCfg !== cfg) {
+            _state.update { it.copy(config = effectiveCfg) }
+        }
+        applyCalibrationConfig(effectiveCfg)
         shizuku.register()
-        appendLog("TwinBridge Android 桥接器已就绪")
+        appendLog(AppLocaleHolder.currentStrings().logRepoReady)
     }
 
     private fun applyCalibrationConfig(cfg: AppConfig) {
@@ -214,6 +233,12 @@ class BridgeRepository private constructor(private val appContext: Context) {
         val prev = _state.value.config
         val next = AppConfigStore.sanitize(prev.transform())
         val modeChanged = next.outputMode != prev.outputMode
+        val langChanged = next.appLanguage != prev.appLanguage
+        if (langChanged) {
+            AppLocaleHolder.currentLanguage = next.appLanguage
+            AppLocaleHolder.syncSystemPerAppLocale(appContext, next.appLanguage)
+            shizuku.refreshStatus()
+        }
         configStore.save(next)
         applyCalibrationConfig(next)
         if (modeChanged) {
@@ -238,17 +263,17 @@ class BridgeRepository private constructor(private val appContext: Context) {
                 if (!inj.isVirtualGamepadActive) {
                     val ok = inj.startVirtualGamepad()
                     if (ok) {
-                        appendLog("[UHID] 内核级虚拟 Xbox 无线手柄已创建 (045E:02FD)")
+                        appendLog(AppLocaleHolder.currentStrings().logUhidCreated)
                     } else {
-                        appendLog("[UHID] 虚拟手柄创建失败，回退事件注入: ${inj.lastError}")
+                        appendLog("${AppLocaleHolder.currentStrings().logUhidFailedPrefix}${inj.lastError}")
                     }
                 }
             } else if (inj.isVirtualGamepadActive) {
                 inj.stopVirtualGamepad()
-                appendLog("[UHID] 虚拟 Xbox 手柄已卸载")
+                appendLog(AppLocaleHolder.currentStrings().logUhidStopped)
             }
         } catch (t: Throwable) {
-            appendLog("[UHID] 同步虚拟手柄失败: ${t.message}")
+            appendLog("${AppLocaleHolder.currentStrings().logUhidSyncFailedPrefix}${t.message}")
         }
         publishUiSnapshot(force = true, nextConfig = cfg)
     }
@@ -276,6 +301,21 @@ class BridgeRepository private constructor(private val appContext: Context) {
         publishUiSnapshot(force = true, refreshShizuku = true)
     }
 
+    /**
+     * Pulls Android 13+ per-app locale changes made in System Settings into app state
+     * without writing back to [android.app.LocaleManager].
+     */
+    fun syncLanguageFromSystemSettings() {
+        val osLang = AppLocaleHolder.readSystemPerAppLocale(appContext) ?: return
+        val prev = _state.value.config
+        if (osLang == prev.appLanguage) return
+        val next = AppConfigStore.sanitize(prev.copy(appLanguage = osLang))
+        AppLocaleHolder.currentLanguage = next.appLanguage
+        configStore.save(next)
+        shizuku.refreshStatus()
+        publishUiSnapshot(force = true, nextConfig = next)
+    }
+
     fun clearLogs() {
         synchronized(logBuffer) {
             logBuffer.clear()
@@ -288,12 +328,12 @@ class BridgeRepository private constructor(private val appContext: Context) {
         synchronized(stateLock) {
             calibrator.resetAll()
         }
-        appendLog("已重置左右摇杆归零中心，回中瞬间自动重锁")
+        appendLog(AppLocaleHolder.currentStrings().logRecalibrated)
     }
 
     fun sendRumbleTest(kind: String) {
         if (!_state.value.config.enableRumble) {
-            appendLog("[震动] 请先开启 HD 震动 2 开关")
+            appendLog(AppLocaleHolder.currentStrings().logRumbleEnableFirst)
             return
         }
         bleManager.sendRumbleTest(kind)
@@ -309,7 +349,7 @@ class BridgeRepository private constructor(private val appContext: Context) {
         if (ok) {
             publishUiSnapshot(force = true, overlayEditing = true)
         } else {
-            appendLog("[悬浮窗] 请先授予“在其他应用上层显示”权限")
+            appendLog(AppLocaleHolder.currentStrings().logOverlayGrantFirst)
         }
         return ok
     }

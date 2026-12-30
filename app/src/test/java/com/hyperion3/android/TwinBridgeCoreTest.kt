@@ -4,7 +4,11 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.compose.ui.unit.dp
 import com.hyperion3.android.data.AppConfigStore
+import com.hyperion3.android.i18n.EnStrings
+import com.hyperion3.android.i18n.ZhStrings
+import com.hyperion3.android.i18n.stringsFor
 import com.hyperion3.android.model.AppConfig
+import com.hyperion3.android.model.AppLanguage
 import com.hyperion3.android.model.ColorMode
 import com.hyperion3.android.model.GlassVariant
 import com.hyperion3.android.model.OutputMode
@@ -21,6 +25,8 @@ import com.hyperion3.android.protocol.Jc2Parser
 import com.hyperion3.android.protocol.Ns2Bit
 import com.hyperion3.android.protocol.QuatMotionDecoder
 import com.hyperion3.android.protocol.StickCalibrator
+import com.hyperion3.android.shizuku.ShizukuState
+import com.hyperion3.android.shizuku.ShizukuStatus
 import com.hyperion3.android.shizuku.UhidXboxGamepad
 import com.hyperion3.android.ui.screens.ISSUES_URL
 import com.hyperion3.android.ui.screens.KOFI_URL
@@ -34,6 +40,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Locale
 import java.util.zip.CRC32
 import kotlin.math.abs
 
@@ -385,6 +392,35 @@ class TwinBridgeCoreTest {
         assertEquals(UiTheme.STEAM, steamLight.uiTheme)
         assertEquals(ColorMode.LIGHT, steamLight.colorMode)
         assertEquals(GlassVariant.TINTED, steamLight.glassVariant)
+    }
+
+    @Test
+    fun appLanguageResolutionAndStringsAreComplete() {
+        assertEquals(AppLanguage.SYSTEM, AppConfig().appLanguage)
+        assertEquals(AppLanguage.ZH, AppLanguage.SYSTEM.resolve(Locale.SIMPLIFIED_CHINESE))
+        assertEquals(AppLanguage.ZH, AppLanguage.SYSTEM.resolve(Locale.TRADITIONAL_CHINESE))
+        assertEquals(AppLanguage.EN, AppLanguage.SYSTEM.resolve(Locale.US))
+        assertEquals(AppLanguage.EN, AppLanguage.SYSTEM.resolve(Locale.JAPAN))
+        assertEquals(AppLanguage.ZH, AppLanguage.ZH.resolve(Locale.US))
+        assertEquals(AppLanguage.EN, AppLanguage.EN.resolve(Locale.SIMPLIFIED_CHINESE))
+        assertEquals(ZhStrings, stringsFor(AppLanguage.ZH))
+        assertEquals(EnStrings, stringsFor(AppLanguage.EN))
+
+        val preserved = AppConfigStore.sanitize(AppConfig(appLanguage = AppLanguage.EN, deadzone = 1f))
+        assertEquals(AppLanguage.EN, preserved.appLanguage)
+        assertEquals(0.30f, preserved.deadzone)
+
+        assertEquals("简体中文", EnStrings.languageOptionLabel(AppLanguage.ZH))
+        assertEquals("English", ZhStrings.languageOptionLabel(AppLanguage.EN))
+        assertTrue(ZhStrings.headerTitle != EnStrings.headerTitle)
+        assertTrue(ZhStrings.outputModeTitle(OutputMode.SHIZUKU_GAMEPAD) != EnStrings.outputModeTitle(OutputMode.SHIZUKU_GAMEPAD))
+        assertTrue(ZhStrings.themeFullLabel(UiTheme.LIQUID_GLASS) != EnStrings.themeFullLabel(UiTheme.LIQUID_GLASS))
+        assertTrue(ZhStrings.protocolLabel("0x05") != EnStrings.protocolLabel("0x05"))
+        assertTrue(ZhStrings.profileName("action_rpg", "") != EnStrings.profileName("action_rpg", ""))
+        val boundStatus = ShizukuStatus(installed = true, running = true, permissionGranted = true, serviceBound = true, uid = 2000, state = ShizukuState.BOUND)
+        assertTrue(ZhStrings.shizukuSummary(boundStatus).contains("2000"))
+        assertTrue(EnStrings.shizukuSummary(boundStatus).contains("2000"))
+        assertTrue(ZhStrings.shizukuSummary(boundStatus) != EnStrings.shizukuSummary(boundStatus))
     }
 
     @Test

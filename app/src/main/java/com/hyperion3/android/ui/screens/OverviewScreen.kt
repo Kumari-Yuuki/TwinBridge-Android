@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hyperion3.android.i18n.LocalAppStrings
 import com.hyperion3.android.model.AppConfig
 import com.hyperion3.android.model.BridgeUiState
 import com.hyperion3.android.model.OutputMode
@@ -53,20 +54,21 @@ fun OverviewScreen(
     onRequestShizukuPermission: () -> Unit,
 ) {
     val style = LocalHyperionStyle.current
+    val s = LocalAppStrings.current
 
     if (isWide) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SideStatusCard("左手柄 (L)", uiState.left, style.leftAccent, Modifier.weight(1f))
-            SideStatusCard("右手柄 (R)", uiState.right, style.rightAccent, Modifier.weight(1f))
+            SideStatusCard(s.leftControllerTitle, uiState.left, style.leftAccent, Modifier.weight(1f))
+            SideStatusCard(s.rightControllerTitle, uiState.right, style.rightAccent, Modifier.weight(1f))
         }
     } else {
-        SideStatusCard("左手柄 (L)", uiState.left, style.leftAccent, Modifier.fillMaxWidth())
-        SideStatusCard("右手柄 (R)", uiState.right, style.rightAccent, Modifier.fillMaxWidth())
+        SideStatusCard(s.leftControllerTitle, uiState.left, style.leftAccent, Modifier.fillMaxWidth())
+        SideStatusCard(s.rightControllerTitle, uiState.right, style.rightAccent, Modifier.fillMaxWidth())
     }
 
     SectionCard(
-        title = "核心服务与 Shizuku 权限状态",
-        subtitle = "建议先打开 Shizuku（无线调试激活）再授权本应用，免 Root 享受内核级 UHID 低延迟注入。",
+        title = s.coreServiceTitle,
+        subtitle = s.coreServiceSubtitle,
     ) {
         if (!hasBlePermissions) {
             Button(
@@ -75,7 +77,7 @@ fun OverviewScreen(
                 shape = RoundedCornerShape(if (style.isGlass) 13.dp else 2.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("第一步：授予蓝牙扫描与通知权限", color = Color.Black, fontWeight = FontWeight.Bold)
+                Text(s.btnGrantBleAndNotif, color = Color.Black, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(10.dp))
         }
@@ -90,7 +92,7 @@ fun OverviewScreen(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
-                text = if (uiState.serviceRunning) "停止 BLE 桥接服务" else "启动 BLE 扫描与手柄连接",
+                text = if (uiState.serviceRunning) s.btnStopBridge else s.btnStartBridge,
                 color = if (uiState.serviceRunning || !style.isDark) Color.White else Color(0xFF06160B),
                 fontWeight = FontWeight.Bold,
             )
@@ -111,7 +113,7 @@ fun OverviewScreen(
                 .padding(12.dp),
         ) {
             Text(
-                text = "Shizuku 状态：${uiState.shizuku.summary}",
+                text = "${s.shizukuStatusPrefix}${s.shizukuSummary(uiState.shizuku)}",
                 color = shizukuColor,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
@@ -119,7 +121,7 @@ fun OverviewScreen(
             if (uiState.virtualGamepadActive) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "✓ 虚拟 Xbox 无线手柄 (045E:02FD) 已注册到内核，模拟器可直接识别",
+                    text = s.virtualXboxActiveHint,
                     color = style.success,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -135,7 +137,7 @@ fun OverviewScreen(
                             shape = RoundedCornerShape(if (style.isGlass) 11.dp else 2.dp),
                         ) {
                             Text(
-                                text = "打开 Shizuku",
+                                text = s.btnOpenShizuku,
                                 color = if (style.isDark) style.primaryLight else style.primary,
                                 fontSize = 12.5.sp,
                             )
@@ -148,7 +150,7 @@ fun OverviewScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = style.primary),
                         ) {
                             Text(
-                                text = if (uiState.shizuku.permissionGranted) "重连注入服务" else "授权 Shizuku",
+                                text = if (uiState.shizuku.permissionGranted) s.btnReconnectInjector else s.btnAuthorizeShizuku,
                                 color = Color.White,
                                 fontSize = 12.5.sp,
                             )
@@ -160,8 +162,8 @@ fun OverviewScreen(
     }
 
     SectionCard(
-        title = "游戏输出模式选择（复古模拟器 / 现代手游）",
-        subtitle = "可随时热切换；Shizuku 模式下也能同时开启 DSU 体感服务。",
+        title = s.outputModeCardTitle,
+        subtitle = s.outputModeCardSubtitle,
     ) {
         OutputMode.entries.forEach { mode ->
             val selected = uiState.config.outputMode == mode
@@ -195,13 +197,13 @@ fun OverviewScreen(
                 Spacer(Modifier.width(6.dp))
                 Column {
                     Text(
-                        text = mode.title,
+                        text = s.outputModeTitle(mode),
                         color = style.textPrimary,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.5.sp,
                     )
                     Text(
-                        text = mode.subtitle,
+                        text = s.outputModeSubtitle(mode),
                         color = style.textSecondary,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
@@ -212,8 +214,8 @@ fun OverviewScreen(
 
         Spacer(Modifier.height(8.dp))
         SettingSwitchRow(
-            title = "启用 DSU 体感服务器 (127.0.0.1:26760)",
-            subtitle = "已连接模拟器订阅数: ${uiState.dsuSubscribers}（适配 Dolphin / Citra / Switch 模拟器）",
+            title = s.dsuSwitchTitle,
+            subtitle = "${s.dsuSwitchSubtitlePrefix}${uiState.dsuSubscribers}",
             checked = uiState.config.dsuEnabled,
             onCheckedChange = { c -> onUpdateConfig { copy(dsuEnabled = c) } },
         )
@@ -226,9 +228,10 @@ fun OverviewScreen(
                 shape = RoundedCornerShape(if (style.isGlass) 13.dp else 2.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("授予悬浮窗权限（编辑触屏键位）", color = style.warning, fontWeight = FontWeight.Medium)
+                Text(s.btnGrantOverlay, color = style.warning, fontWeight = FontWeight.Medium)
             }
         } else {
+            val profileLabel = s.profileName(uiState.config.activeProfileId, uiState.activeProfileName)
             Button(
                 onClick = onToggleOverlayEditor,
                 shape = RoundedCornerShape(if (style.isGlass) 13.dp else 2.dp),
@@ -239,9 +242,9 @@ fun OverviewScreen(
             ) {
                 Text(
                     text = if (uiState.overlayEditing) {
-                        "关闭悬浮窗键位编辑"
+                        s.btnCloseOverlayEditor
                     } else {
-                        "打开悬浮窗键位编辑器 (${uiState.activeProfileName})"
+                        "${s.btnOpenOverlayEditorPrefix} ($profileLabel)"
                     },
                     color = Color.White,
                     fontWeight = FontWeight.SemiBold,
@@ -259,15 +262,16 @@ private fun SideStatusCard(
     modifier: Modifier = Modifier,
 ) {
     val style = LocalHyperionStyle.current
+    val s = LocalAppStrings.current
     val dotColor = when {
         side.connected -> style.success
         side.connecting -> style.warning
         else -> style.textSecondary
     }
     val statusText = when {
-        side.connected -> "● 已连接"
-        side.connecting -> "◐ 握手中"
-        else -> "○ 等待唤醒"
+        side.connected -> s.sideConnected
+        side.connecting -> s.sideConnecting
+        else -> s.sideWaiting
     }
     HyperionCardSurface(
         modifier = modifier,
@@ -306,7 +310,7 @@ private fun SideStatusCard(
                         .padding(horizontal = 7.dp, vertical = 2.dp),
                 ) {
                     Text(
-                        text = side.protocolLabel,
+                        text = s.protocolLabel(side.protocolLabel),
                         color = if (style.isDark) style.primaryLight else style.primary,
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -317,7 +321,7 @@ private fun SideStatusCard(
             val batStr = if (side.batteryPct >= 0) "${side.batteryPct}%${if (side.charging) " ⚡" else ""}" else "--"
             val hzStr = if (side.hz > 0f) "${"%.1f".format(side.hz)} Hz" else "-- Hz"
             Text(
-                text = "电量: $batStr  |  回报率: $hzStr",
+                text = s.batteryAndRateFormat.format(batStr, hzStr),
                 color = if (style.isDark) style.primaryLight else style.primary,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 12.sp,

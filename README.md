@@ -13,7 +13,7 @@
 通过蓝牙 LE（BLE）原生直连兼容的 **Switch 2 Joy-Con 2（L/R）** 及第三方分体手柄（如 **NYXI霓汐星磁Ultra**），<br />
 将其桥接为系统内核级 **Xbox 无线手柄（`/dev/uhid`）**、**多点触屏映射**与 **DSU 六轴体感服务器**。
 
-[![Release](https://img.shields.io/badge/release-v2.1.0-00C8F8?style=flat-square&labelColor=0F172A)](../../releases)
+[![Release](https://img.shields.io/badge/release-v2.2.0-00C8F8?style=flat-square&labelColor=0F172A)](../../releases)
 [![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-30D158?style=flat-square&labelColor=0F172A)](LICENSE)
 [![Android](https://img.shields.io/badge/Android-12%2B%20(API%2031)-3DDC84?style=flat-square&labelColor=0F172A)](app/build.gradle.kts)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&labelColor=0F172A)](gradle/libs.versions.toml)
@@ -45,6 +45,9 @@
   - 独立「**外观与皮肤**」分页，随时无缝切换 **Apple 液态玻璃**（WWDC25 / iOS 26 分层规范：悬浮玻璃导航 + 柔雾分组卡片，告别多层叠玻璃眩光）与 **Steam 经典**（客户端设置风格：停靠式直角侧栏与高对比锐利卡片）。
   - 完整支持 **浅色 / 深色 / 跟随系统** 以及 **通透 (Clear) / 柔和对比 (Tinted)** 材质档位，并同步系统状态栏明暗极性。
   - **折叠屏优化**（如 vivo X Fold 5）：外屏窄屏使用底部悬浮胶囊导航，展开宽屏（`>= 600dp`）自动切换为左侧悬浮侧栏（`>= 820dp` 展开完整侧栏标签）。
+- **中英双语实时切换 & Android 13–16 每应用语言**
+  - 顶栏集成一键语言切换按钮（`Translate` 图标），「外观与皮肤」页提供三档语言卡片（`跟随系统 | 简体中文 | English`），切换免重启且覆盖全部页面、通知、弹窗与日志。
+  - 首次启动自动跟随系统语言，并接入 Android 13–16 `LocaleManager`「系统设置 → 应用语言」双向同步（声明 `locales_config.xml`）。
 - **丝滑流畅的高频渲染架构**
   - 将 16ms 节流的高频摇杆 / 25 键 / 六轴 IMU 数据流拆分到独立 `StateFlow<LiveTelemetryState>`，仅在「输入与体感」叶子节点收集渲染，避免整页重组与掉帧。
 
@@ -98,7 +101,7 @@
 - （可选）[Shizuku](https://shizuku.rikka.app/)（无线调试免 Root 启动，用于虚拟 Xbox 手柄与触屏映射）
 
 ### 2. 安装与连接步骤
-1. 从 GitHub Releases 下载并安装最新 APK（`TwinBridge-Android-v2.1.0-release.apk`），或按下方指引从源码编译。
+1. 从 GitHub Releases 下载并安装最新 APK（`TwinBridge-Android-v2.2.0-release.apk`），或按下方指引从源码编译。
 2. 首次打开授予 **蓝牙扫描 / 连接 / 通知权限**（若使用悬浮窗键位编辑器，再授予「在其他应用上层显示」权限）。
 3. **如使用虚拟原生手柄 / 触屏映射**：先打开 Shizuku 并完成无线调试启动，再回到本应用「概览」页点击 **「授权 Shizuku」**。
 4. 点击 **「启动 BLE 扫描与手柄连接」**，轻按左右手柄任意键唤醒（首次可长按 SYNC 键进入广播态），等待数秒即可自动连接。

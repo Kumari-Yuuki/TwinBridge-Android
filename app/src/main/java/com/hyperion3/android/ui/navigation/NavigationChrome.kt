@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -53,6 +54,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hyperion3.android.i18n.AppStrings
+import com.hyperion3.android.i18n.LocalAppStrings
 import com.hyperion3.android.model.BridgeUiState
 import com.hyperion3.android.model.GlassVariant
 import com.hyperion3.android.model.UiTheme
@@ -62,16 +65,28 @@ import com.hyperion3.android.ui.theme.LocalHyperionStyle
 import com.hyperion3.android.ui.theme.ThemeSwitcherPill
 import kotlin.math.roundToInt
 
-enum class NavDestination(
-    val shortTitle: String,
-    val wideTitle: String,
-    val icon: ImageVector,
-) {
-    OVERVIEW("概览", "连接与概览", Icons.Rounded.Home),
-    INPUT_TEST("测试", "输入与体感", Icons.Rounded.Gamepad),
-    CALIBRATION("调校", "手感与震动", Icons.Rounded.Tune),
-    APPEARANCE("皮肤", "外观与皮肤", Icons.Rounded.Palette),
-    DIAGNOSTICS("日志", "诊断与日志", Icons.Rounded.Terminal),
+enum class NavDestination(val icon: ImageVector) {
+    OVERVIEW(Icons.Rounded.Home),
+    INPUT_TEST(Icons.Rounded.Gamepad),
+    CALIBRATION(Icons.Rounded.Tune),
+    APPEARANCE(Icons.Rounded.Palette),
+    DIAGNOSTICS(Icons.Rounded.Terminal);
+
+    fun shortTitle(s: AppStrings): String = when (this) {
+        OVERVIEW -> s.navOverviewShort
+        INPUT_TEST -> s.navInputShort
+        CALIBRATION -> s.navCalibrationShort
+        APPEARANCE -> s.navAppearanceShort
+        DIAGNOSTICS -> s.navDiagnosticsShort
+    }
+
+    fun wideTitle(s: AppStrings): String = when (this) {
+        OVERVIEW -> s.navOverviewWide
+        INPUT_TEST -> s.navInputWide
+        CALIBRATION -> s.navCalibrationWide
+        APPEARANCE -> s.navAppearanceWide
+        DIAGNOSTICS -> s.navDiagnosticsWide
+    }
 }
 
 @Composable
@@ -81,6 +96,7 @@ fun GlassBottomBar(
     onSelect: (Int) -> Unit,
 ) {
     val style = LocalHyperionStyle.current
+    val s = LocalAppStrings.current
     val outerRadius = 28.dp
     val pad = 6.dp
     val innerRadius = outerRadius - pad
@@ -153,13 +169,13 @@ fun GlassBottomBar(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(
                                     imageVector = item.icon,
-                                    contentDescription = item.wideTitle,
+                                    contentDescription = item.wideTitle(s),
                                     tint = fg,
                                     modifier = Modifier.size(20.dp),
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = item.shortTitle,
+                                    text = item.shortTitle(s),
                                     color = fg,
                                     fontSize = 10.5.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
@@ -182,6 +198,7 @@ fun SteamBottomBar(
     onSelect: (Int) -> Unit,
 ) {
     val style = LocalHyperionStyle.current
+    val s = LocalAppStrings.current
     val animatedIndex by animateFloatAsState(
         targetValue = selectedIndex.toFloat(),
         animationSpec = tween(durationMillis = 175, easing = FastOutSlowInEasing),
@@ -249,13 +266,13 @@ fun SteamBottomBar(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(
                                 imageVector = item.icon,
-                                contentDescription = item.wideTitle,
+                                contentDescription = item.wideTitle(s),
                                 tint = fg,
                                 modifier = Modifier.size(20.dp),
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = item.shortTitle,
+                                text = item.shortTitle(s),
                                 color = fg,
                                 fontSize = 11.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
@@ -278,6 +295,7 @@ fun GlassSideRail(
     onSelect: (Int) -> Unit,
 ) {
     val style = LocalHyperionStyle.current
+    val s = LocalAppStrings.current
     val outerRadius = 24.dp
     val pad = 8.dp
     val innerRadius = outerRadius - pad
@@ -398,12 +416,12 @@ fun GlassSideRail(
                                     ) {
                                         Icon(
                                             imageVector = item.icon,
-                                            contentDescription = item.wideTitle,
+                                            contentDescription = item.wideTitle(s),
                                             tint = fg,
                                             modifier = Modifier.size(19.dp),
                                         )
                                         Text(
-                                            text = item.wideTitle,
+                                            text = item.wideTitle(s),
                                             color = fg,
                                             fontSize = 13.sp,
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
@@ -415,13 +433,13 @@ fun GlassSideRail(
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Icon(
                                             imageVector = item.icon,
-                                            contentDescription = item.wideTitle,
+                                            contentDescription = item.wideTitle(s),
                                             tint = fg,
                                             modifier = Modifier.size(21.dp),
                                         )
                                         Spacer(Modifier.height(2.dp))
                                         Text(
-                                            text = item.shortTitle,
+                                            text = item.shortTitle(s),
                                             color = fg,
                                             fontSize = 10.5.sp,
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
@@ -446,6 +464,7 @@ fun SteamSideRail(
     onSelect: (Int) -> Unit,
 ) {
     val style = LocalHyperionStyle.current
+    val s = LocalAppStrings.current
     val railWidth = if (expanded) 196.dp else 88.dp
     val itemHeight = if (expanded) 44.dp else 54.dp
     val itemSpacing = 2.dp
@@ -492,7 +511,7 @@ fun SteamSideRail(
                             fontSize = 13.5.sp,
                         )
                         Text(
-                            text = "Steam 经典",
+                            text = s.railSubtitleSteam,
                             color = style.textSecondary,
                             fontSize = 10.5.sp,
                         )
@@ -549,9 +568,9 @@ fun SteamSideRail(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    Icon(item.icon, contentDescription = item.wideTitle, tint = fg, modifier = Modifier.size(19.dp))
+                                    Icon(item.icon, contentDescription = item.wideTitle(s), tint = fg, modifier = Modifier.size(19.dp))
                                     Text(
-                                        text = item.wideTitle,
+                                        text = item.wideTitle(s),
                                         color = fg,
                                         fontSize = 13.sp,
                                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
@@ -560,10 +579,10 @@ fun SteamSideRail(
                                 }
                             } else {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(item.icon, contentDescription = item.wideTitle, tint = fg, modifier = Modifier.size(21.dp))
+                                    Icon(item.icon, contentDescription = item.wideTitle(s), tint = fg, modifier = Modifier.size(21.dp))
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = item.shortTitle,
+                                        text = item.shortTitle(s),
                                         color = fg,
                                         fontSize = 10.5.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
@@ -591,8 +610,10 @@ fun HeaderBanner(
     isWide: Boolean,
     onSelectTheme: (UiTheme) -> Unit,
     onToggleDarkLight: () -> Unit,
+    onToggleLanguage: () -> Unit,
 ) {
     val style = LocalHyperionStyle.current
+    val s = LocalAppStrings.current
     HyperionCardSurface(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = style.cardCorner,
@@ -610,7 +631,7 @@ fun HeaderBanner(
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
-                        text = "TwinBridge · 分体手柄桥接中心",
+                        text = s.headerTitle,
                         color = style.textPrimary,
                         fontWeight = FontWeight.Bold,
                         fontSize = if (isWide) 17.5.sp else 15.sp,
@@ -618,11 +639,7 @@ fun HeaderBanner(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = if (isWide) {
-                            "折叠屏宽屏自适应 · 双协议 0x05 / 0x07·0x08 · Shizuku UHID / DSU"
-                        } else {
-                            "Switch 2 BLE + Shizuku UHID / DSU"
-                        },
+                        text = if (isWide) s.headerSubtitleWide else s.headerSubtitleCompact,
                         color = style.textSecondary,
                         fontSize = 11.5.sp,
                         maxLines = 1,
@@ -635,10 +652,10 @@ fun HeaderBanner(
                     else -> style.textSecondary
                 }
                 val statusLabel = when {
-                    uiState.left.connected && uiState.right.connected -> "双手柄就绪"
-                    uiState.left.connected || uiState.right.connected -> "单侧已连"
-                    uiState.serviceRunning -> "等待唤醒"
-                    else -> "未启动"
+                    uiState.left.connected && uiState.right.connected -> s.statusDualReady
+                    uiState.left.connected || uiState.right.connected -> s.statusSingleSide
+                    uiState.serviceRunning -> s.statusWaitingWake
+                    else -> s.statusStopped
                 }
                 val badgeShape = RoundedCornerShape(if (style.isGlass) 16.dp else 2.dp)
                 Box(
@@ -661,22 +678,44 @@ fun HeaderBanner(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val polarText = if (style.isDark) "深色" else "浅色"
+                val polarText = if (style.isDark) s.modeDarkShort else s.modeLightShort
                 val matText = if (uiState.config.uiTheme == UiTheme.LIQUID_GLASS) {
-                    if (uiState.config.glassVariant == GlassVariant.CLEAR) " · 通透" else " · 柔和"
+                    " · ${s.glassVariantShortLabel(uiState.config.glassVariant)}"
                 } else ""
+                val themeLabel = if (isWide) {
+                    s.themeFullLabel(uiState.config.uiTheme)
+                } else {
+                    s.themeShortLabel(uiState.config.uiTheme)
+                }
                 Text(
-                    text = "${uiState.config.uiTheme.fullLabel} · $polarText$matText",
+                    text = "$themeLabel · $polarText${if (isWide) matText else ""}",
                     color = style.textSecondary,
                     fontSize = 11.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 6.dp),
                 )
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val toggleShape = RoundedCornerShape(if (style.isGlass) 10.dp else 2.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(toggleShape)
+                            .background(style.segTrack, toggleShape)
+                            .border(1.dp, style.border, toggleShape)
+                            .clickable(onClick = onToggleLanguage),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Translate,
+                            contentDescription = s.cdToggleLanguage,
+                            tint = style.textPrimary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .size(32.dp)
@@ -688,7 +727,7 @@ fun HeaderBanner(
                     ) {
                         Icon(
                             imageVector = if (style.isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                            contentDescription = if (style.isDark) "切换浅色模式" else "切换深色模式",
+                            contentDescription = if (style.isDark) s.cdToggleLight else s.cdToggleDark,
                             tint = style.textPrimary,
                             modifier = Modifier.size(17.dp),
                         )

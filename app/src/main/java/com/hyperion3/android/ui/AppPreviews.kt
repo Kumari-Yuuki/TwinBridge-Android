@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
 import com.hyperion3.android.model.AppConfig
+import com.hyperion3.android.model.AppLanguage
 import com.hyperion3.android.model.BridgeUiState
 import com.hyperion3.android.model.ColorMode
 import com.hyperion3.android.model.GlassVariant
@@ -13,6 +14,7 @@ import com.hyperion3.android.model.UiTheme
 import com.hyperion3.android.output.TouchProfilePresets
 import com.hyperion3.android.protocol.ImuRaw
 import com.hyperion3.android.protocol.Ns2Bit
+import com.hyperion3.android.shizuku.ShizukuState
 import com.hyperion3.android.shizuku.ShizukuStatus
 import com.hyperion3.android.ui.theme.HyperionTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +23,7 @@ private fun mockUiState(
     uiTheme: UiTheme,
     colorMode: ColorMode,
     glassVariant: GlassVariant = GlassVariant.CLEAR,
+    appLanguage: AppLanguage = AppLanguage.ZH,
 ): BridgeUiState = BridgeUiState(
     serviceRunning = true,
     virtualGamepadActive = true,
@@ -32,6 +35,7 @@ private fun mockUiState(
         serviceBound = true,
         uid = 2000,
         summary = "已授权并绑定注入服务 (UID 2000)",
+        state = ShizukuState.BOUND,
     ),
     left = SideTelemetry(
         connected = true,
@@ -55,6 +59,7 @@ private fun mockUiState(
         uiTheme = uiTheme,
         colorMode = colorMode,
         glassVariant = glassVariant,
+        appLanguage = appLanguage,
     ),
     logs = listOf(
         "[17:20:01] [L] 连接成功！模式：官方 Joy-Con 2 · 0x05",
@@ -69,8 +74,11 @@ private fun PreviewHost(
     colorMode: ColorMode,
     glassVariant: GlassVariant = GlassVariant.CLEAR,
     initialTab: Int = 0,
+    appLanguage: AppLanguage = AppLanguage.ZH,
 ) {
-    val state = remember(uiTheme, colorMode, glassVariant) { mockUiState(uiTheme, colorMode, glassVariant) }
+    val state = remember(uiTheme, colorMode, glassVariant, appLanguage) {
+        mockUiState(uiTheme, colorMode, glassVariant, appLanguage)
+    }
     val telemetry = remember {
         MutableStateFlow(
             LiveTelemetryState(
@@ -88,7 +96,12 @@ private fun PreviewHost(
     }
     val profiles = remember { TouchProfilePresets.builtInProfiles() }
 
-    HyperionTheme(uiTheme = uiTheme, colorMode = colorMode, glassVariant = glassVariant) {
+    HyperionTheme(
+        uiTheme = uiTheme,
+        colorMode = colorMode,
+        glassVariant = glassVariant,
+        appLanguage = appLanguage,
+    ) {
         MainScreenContent(
             uiState = state,
             telemetryFlow = telemetry,
@@ -133,4 +146,16 @@ fun PreviewUnfoldedLiquidGlassDarkClear() {
 @Composable
 fun PreviewUnfoldedSteamDark() {
     PreviewHost(UiTheme.STEAM, ColorMode.DARK, GlassVariant.CLEAR, initialTab = 0)
+}
+
+@Preview(name = "Folded English Appearance Light", widthDp = 412, heightDp = 892)
+@Composable
+fun PreviewFoldedEnglishAppearanceLight() {
+    PreviewHost(UiTheme.LIQUID_GLASS, ColorMode.LIGHT, GlassVariant.CLEAR, initialTab = 3, appLanguage = AppLanguage.EN)
+}
+
+@Preview(name = "Unfolded English Steam Dark", widthDp = 880, heightDp = 760)
+@Composable
+fun PreviewUnfoldedEnglishSteamDark() {
+    PreviewHost(UiTheme.STEAM, ColorMode.DARK, GlassVariant.CLEAR, initialTab = 0, appLanguage = AppLanguage.EN)
 }

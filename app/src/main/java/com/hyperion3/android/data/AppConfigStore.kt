@@ -2,6 +2,7 @@ package com.hyperion3.android.data
 
 import android.content.Context
 import com.hyperion3.android.model.AppConfig
+import com.hyperion3.android.model.AppLanguage
 import com.hyperion3.android.model.ColorMode
 import com.hyperion3.android.model.GlassVariant
 import com.hyperion3.android.model.OutputMode
@@ -30,6 +31,10 @@ class AppConfigStore(context: Context) {
             raw = prefs.getString(KEY_GLASS_VARIANT, null),
             fallback = GlassVariant.CLEAR,
         )
+        val appLanguage = parseEnum(
+            raw = prefs.getString(KEY_APP_LANGUAGE, null),
+            fallback = AppLanguage.SYSTEM,
+        )
         return sanitize(
             AppConfig(
                 outputMode = mode,
@@ -45,6 +50,7 @@ class AppConfigStore(context: Context) {
                 uiTheme = theme,
                 colorMode = colorMode,
                 glassVariant = glassVariant,
+                appLanguage = appLanguage,
             )
         )
     }
@@ -65,6 +71,7 @@ class AppConfigStore(context: Context) {
             .putString(KEY_UI_THEME, clean.uiTheme.name)
             .putString(KEY_COLOR_MODE, clean.colorMode.name)
             .putString(KEY_GLASS_VARIANT, clean.glassVariant.name)
+            .putString(KEY_APP_LANGUAGE, clean.appLanguage.name)
             .apply()
     }
 
@@ -85,6 +92,7 @@ class AppConfigStore(context: Context) {
         private const val KEY_UI_THEME = "ui_theme"
         private const val KEY_COLOR_MODE = "color_mode"
         private const val KEY_GLASS_VARIANT = "glass_variant"
+        private const val KEY_APP_LANGUAGE = "app_language"
 
         /**
          * Clamps numeric configuration parameters into safe operational bounds.

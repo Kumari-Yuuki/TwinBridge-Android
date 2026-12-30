@@ -1,5 +1,6 @@
 package com.hyperion3.android.output
 
+import com.hyperion3.android.i18n.AppLocaleHolder
 import com.hyperion3.android.protocol.ImuRaw
 import com.hyperion3.android.protocol.Ns2Bit
 import kotlinx.coroutines.CoroutineScope
@@ -47,7 +48,7 @@ class DsuUdpServer(
                 sock = DatagramSocket(port, InetAddress.getByName("127.0.0.1"))
                 sock.soTimeout = 1000
                 socket = sock
-                onLog("[DSU] UDP 服务已监听 127.0.0.1:$port")
+                onLog("${AppLocaleHolder.currentStrings().logDsuListeningPrefix}$port")
                 val buf = ByteArray(512)
                 while (running && isActive) {
                     val pkt = DatagramPacket(buf, buf.size)
@@ -58,7 +59,7 @@ class DsuUdpServer(
                     }
                 }
             } catch (t: Throwable) {
-                onLog("[DSU] UDP 服务错误: ${t.message}")
+                onLog("${AppLocaleHolder.currentStrings().logDsuErrorPrefix}${t.message}")
             } finally {
                 if (sock != null && socket === sock) {
                     socket = null

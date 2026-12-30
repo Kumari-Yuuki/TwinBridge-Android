@@ -35,10 +35,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
+import com.hyperion3.android.i18n.LocalAppStrings
+import com.hyperion3.android.model.AppLanguage
 import com.hyperion3.android.model.BridgeUiState
 import com.hyperion3.android.model.ColorMode
 import com.hyperion3.android.model.GlassVariant
@@ -62,15 +66,19 @@ fun AppearanceScreen(
     onSelectTheme: (UiTheme) -> Unit,
     onSelectColorMode: (ColorMode) -> Unit,
     onSelectGlassVariant: (GlassVariant) -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit,
 ) {
     val cfg = uiState.config
     val style = LocalHyperionStyle.current
+    val s = LocalAppStrings.current
+    val configuration = LocalConfiguration.current
+    val activeLocale = if (configuration.locales.isEmpty) Locale.getDefault() else configuration.locales[0]
     val sysDark = isSystemInDarkTheme()
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SectionCard(
-            title = "界面设计语言",
-            subtitle = "两种风格拥有各自完整的层级结构、控件质感与同心圆角体系，切换后立即生效并自动保存。",
+            title = s.appearanceStyleTitle,
+            subtitle = s.appearanceStyleSubtitle,
         ) {
             if (isWide) {
                 Row(
@@ -78,8 +86,8 @@ fun AppearanceScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     AppearancePreviewCard(
-                        title = "Apple 液态玻璃",
-                        subtitle = "WWDC25 / iOS 26 规范：悬浮玻璃导航 + 柔雾卡片，\n告别多层叠玻璃眩光",
+                        title = s.themeGlassFull,
+                        subtitle = s.styleGlassSubtitle,
                         selected = cfg.uiTheme == UiTheme.LIQUID_GLASS,
                         previewKind = PreviewKind.STYLE_GLASS,
                         isDark = style.isDark,
@@ -87,8 +95,8 @@ fun AppearanceScreen(
                         modifier = Modifier.weight(1f),
                     )
                     AppearancePreviewCard(
-                        title = "Steam 经典",
-                        subtitle = "客户端设置风格：停靠式直角侧栏与高对比锐利卡片",
+                        title = s.themeSteamFull,
+                        subtitle = s.styleSteamSubtitle,
                         selected = cfg.uiTheme == UiTheme.STEAM,
                         previewKind = PreviewKind.STYLE_STEAM,
                         isDark = style.isDark,
@@ -99,8 +107,8 @@ fun AppearanceScreen(
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     AppearancePreviewCard(
-                        title = "Apple 液态玻璃",
-                        subtitle = "WWDC25 / iOS 26 规范：悬浮玻璃导航 + 柔雾卡片，\n告别多层叠玻璃眩光",
+                        title = s.themeGlassFull,
+                        subtitle = s.styleGlassSubtitle,
                         selected = cfg.uiTheme == UiTheme.LIQUID_GLASS,
                         previewKind = PreviewKind.STYLE_GLASS,
                         isDark = style.isDark,
@@ -108,8 +116,8 @@ fun AppearanceScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     AppearancePreviewCard(
-                        title = "Steam 经典",
-                        subtitle = "客户端设置风格：停靠式直角侧栏与高对比锐利卡片",
+                        title = s.themeSteamFull,
+                        subtitle = s.styleSteamSubtitle,
                         selected = cfg.uiTheme == UiTheme.STEAM,
                         previewKind = PreviewKind.STYLE_STEAM,
                         isDark = style.isDark,
@@ -121,16 +129,16 @@ fun AppearanceScreen(
         }
 
         SectionCard(
-            title = "明暗外观",
-            subtitle = "浅色、深色与跟随系统同时适用于「Apple 液态玻璃」与「Steam 经典」，并同步系统状态栏。",
+            title = s.appearanceModeTitle,
+            subtitle = s.appearanceModeSubtitle,
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 AppearancePreviewCard(
-                    title = "浅色模式",
-                    subtitle = "日光浅雾画布",
+                    title = s.modeLightFull,
+                    subtitle = s.modeLightSubtitle,
                     selected = cfg.colorMode == ColorMode.LIGHT,
                     previewKind = PreviewKind.MODE_LIGHT,
                     isDark = false,
@@ -139,8 +147,8 @@ fun AppearanceScreen(
                     modifier = Modifier.weight(1f),
                 )
                 AppearancePreviewCard(
-                    title = "深色模式",
-                    subtitle = "石墨暗色低眩光",
+                    title = s.modeDarkFull,
+                    subtitle = s.modeDarkSubtitle,
                     selected = cfg.colorMode == ColorMode.DARK,
                     previewKind = PreviewKind.MODE_DARK,
                     isDark = true,
@@ -149,8 +157,8 @@ fun AppearanceScreen(
                     modifier = Modifier.weight(1f),
                 )
                 AppearancePreviewCard(
-                    title = "跟随系统",
-                    subtitle = if (sysDark) "当前：深色" else "当前：浅色",
+                    title = s.modeSystemFull,
+                    subtitle = "${s.modeSystemCurrentPrefix}${if (sysDark) s.modeDarkShort else s.modeLightShort}",
                     selected = cfg.colorMode == ColorMode.SYSTEM,
                     previewKind = PreviewKind.MODE_SYSTEM,
                     isDark = sysDark,
@@ -162,22 +170,49 @@ fun AppearanceScreen(
         }
 
         SectionCard(
-            title = "液态玻璃材质与实时状态",
-            subtitle = "对应 iOS 26 / macOS Tahoe 26.1 外观设置中的通透 (Clear) 与柔和对比 (Tinted) 档位。",
+            title = s.languageCardTitle,
+            subtitle = s.languageCardSubtitle,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                GlidingSegmentedControl(
+                    options = AppLanguage.entries,
+                    selected = cfg.appLanguage,
+                    labelOf = { s.languageOptionLabel(it) },
+                    onSelect = onSelectLanguage,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                val resolvedLang = cfg.appLanguage.resolve(activeLocale)
+                val langStatus = if (cfg.appLanguage == AppLanguage.SYSTEM) {
+                    "${s.languageActivePrefix}${s.resolvedLanguageName(resolvedLang)} (${s.languageFollowSystemNote})"
+                } else {
+                    "${s.languageActivePrefix}${s.resolvedLanguageName(resolvedLang)}"
+                }
+                Text(
+                    text = langStatus,
+                    color = if (style.isDark) style.primaryLight else style.primary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
+
+        SectionCard(
+            title = s.glassMaterialTitle,
+            subtitle = s.glassMaterialSubtitle,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "悬浮导航与卡片通透度",
+                        text = s.glassOpacityHeading,
                         color = style.textPrimary,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = if (cfg.uiTheme == UiTheme.LIQUID_GLASS) {
-                            "通透模式保留更多背景极光折射；柔和对比模式提高文字与按钮可读性。"
+                            s.glassOpacityDescGlass
                         } else {
-                            "当前处于 Steam 经典风格；切换回「Apple 液态玻璃」后材质档位立即呈现。"
+                            s.glassOpacityDescSteam
                         },
                         color = style.textSecondary,
                         fontSize = 12.sp,
@@ -186,16 +221,16 @@ fun AppearanceScreen(
                     GlidingSegmentedControl(
                         options = GlassVariant.entries,
                         selected = cfg.glassVariant,
-                        labelOf = { it.fullLabel },
+                        labelOf = { s.glassVariantFullLabel(it) },
                         onSelect = onSelectGlassVariant,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
 
                 val summaryShape = RoundedCornerShape(style.rowCorner)
-                val resolvedPolar = if (style.isDark) "深色" else "浅色"
-                val sysNote = if (cfg.colorMode == ColorMode.SYSTEM) "（跟随系统 -> $resolvedPolar）" else ""
-                val matNote = if (cfg.uiTheme == UiTheme.LIQUID_GLASS) " · ${cfg.glassVariant.shortLabel}" else ""
+                val resolvedPolar = if (style.isDark) s.modeDarkShort else s.modeLightShort
+                val sysNote = if (cfg.colorMode == ColorMode.SYSTEM) " (${s.activeConfigFollowSystemPrefix}$resolvedPolar)" else ""
+                val matNote = if (cfg.uiTheme == UiTheme.LIQUID_GLASS) " · ${s.glassVariantShortLabel(cfg.glassVariant)}" else ""
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -206,7 +241,7 @@ fun AppearanceScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "当前生效：${cfg.uiTheme.fullLabel} · ${cfg.colorMode.fullLabel}$matNote$sysNote",
+                        text = "${s.activeConfigPrefix}${s.themeFullLabel(cfg.uiTheme)} · ${s.colorModeFullLabel(cfg.colorMode)}$matNote$sysNote",
                         color = if (style.isDark) style.primaryLight else style.primary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,

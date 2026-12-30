@@ -13,7 +13,7 @@
 Connect compatible **Switch 2 Joy-Con 2 (L/R)** and third-party split BLE controllers (such as **NYXI Hyperion 3 Ultra**) natively on Android,<br />
 bridging them to a kernel-level virtual **Xbox Wireless Controller (`/dev/uhid`)**, **multi-touch mapper**, and **DSU 6-axis motion server**.
 
-[![Release](https://img.shields.io/badge/release-v2.1.0-00C8F8?style=flat-square&labelColor=0F172A)](../../releases)
+[![Release](https://img.shields.io/badge/release-v2.2.0-00C8F8?style=flat-square&labelColor=0F172A)](../../releases)
 [![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-30D158?style=flat-square&labelColor=0F172A)](LICENSE)
 [![Android](https://img.shields.io/badge/Android-12%2B%20(API%2031)-3DDC84?style=flat-square&labelColor=0F172A)](app/build.gradle.kts)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&labelColor=0F172A)](gradle/libs.versions.toml)
@@ -45,6 +45,9 @@ bridging them to a kernel-level virtual **Xbox Wireless Controller (`/dev/uhid`)
   - Dedicated **Appearance / Skin** tab switches live between **Apple Liquid Glass** (WWDC25 / iOS 26 hierarchy: floating glass navigation chrome + calm frosted inset cards, no glass-on-glass glare) and **Steam Classic** (right-angled desktop-settings chrome with gliding accent rail).
   - Full **Light / Dark / System** polarity and **Clear / Tinted** glass material variants synced with Android system bar icons.
   - **Foldable-ready** (e.g., vivo X Fold 5): floating bottom pill bar on folded screens, floating left rail on `>= 600dp` unfolded widths (expanded full labels at `>= 820dp`).
+- **Live Bilingual UI (Simplified Chinese / English) & Android 13–16 Per-App Language**
+  - Zero-restart switching from the header banner quick toggle or the 3-way **App Language** card (`Follow System | 简体中文 | English`, native endonyms, no flags) in the Appearance tab, covering all 5 screens, notifications, dialogs, and logs.
+  - Detects the system locale automatically on first launch and integrates bidirectional Android 13–16 `LocaleManager` per-app language sync via `locales_config.xml`.
 - **60fps Leaf-Isolated Telemetry Rendering**
   - Throttled 16ms stick / 25-button / 6-axis IMU updates travel via an isolated `StateFlow<LiveTelemetryState>` collected solely inside the **Input Test** leaf screen, preventing full-app recomposition jank.
 
@@ -98,7 +101,7 @@ bridging them to a kernel-level virtual **Xbox Wireless Controller (`/dev/uhid`)
 - *(Optional)* **[Shizuku](https://shizuku.rikka.app/)** (activated rootlessly via Wireless Debugging) for virtual Xbox gamepad and touch mapping
 
 ### 2. Install & Connect
-1. Download and install `TwinBridge-Android-v2.1.0-release.apk` from GitHub Releases (or build from source below).
+1. Download and install `TwinBridge-Android-v2.2.0-release.apk` from GitHub Releases (or build from source below).
 2. Grant **Bluetooth Scan / Connect / Notification** permissions (plus **Display over other apps** if using the overlay touch layout editor).
 3. **For Virtual Gamepad / Touch Mapping**: start Shizuku, then tap **Authorize Shizuku** on the Overview tab.
 4. Tap **Start BLE Scan**, wake both controller halves (press any button, or hold SYNC for pairing broadcast on first use), and wait a few seconds to connect.

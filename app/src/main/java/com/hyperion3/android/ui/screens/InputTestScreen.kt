@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hyperion3.android.i18n.LocalAppStrings
 import com.hyperion3.android.model.LiveTelemetryState
 import com.hyperion3.android.model.SideTelemetry
 import com.hyperion3.android.protocol.Ns2Bit
@@ -68,17 +69,18 @@ fun InputTestContent(
     physTravel: Float,
     isWide: Boolean,
 ) {
+    val s = LocalAppStrings.current
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SectionCard(
-            title = "双摇杆 2D 校准示波器",
-            subtitle = "虚线黄圈 = 死区范围，黄点 = 原始 12-bit 读数，主色圆点 = 校准后输出",
+            title = s.stickScopeTitle,
+            subtitle = s.stickScopeSubtitle,
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 StickScopeView(
-                    label = "左摇杆 (L)",
+                    label = s.leftStickLabel,
                     rawX = telemetry.left.rawX,
                     rawY = telemetry.left.rawY,
                     outX = telemetry.left.outX,
@@ -89,7 +91,7 @@ fun InputTestContent(
                     modifier = Modifier.weight(1f),
                 )
                 StickScopeView(
-                    label = "右摇杆 (R)",
+                    label = s.rightStickLabel,
                     rawX = telemetry.right.rawX,
                     rawY = telemetry.right.rawY,
                     outX = telemetry.right.outX,
@@ -257,9 +259,10 @@ private val ALL_NS2_BADGES = listOf(
 @Composable
 private fun ButtonMatrixCard(activeBits: Int) {
     val style = LocalHyperionStyle.current
+    val s = LocalAppStrings.current
     SectionCard(
-        title = "全按键实时触发状态",
-        subtitle = "包含肩键、滑轨侧键、C 键与 GL / GR 背键",
+        title = s.buttonMatrixTitle,
+        subtitle = s.buttonMatrixSubtitle,
     ) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -296,13 +299,14 @@ private fun ButtonMatrixCard(activeBits: Int) {
 @Composable
 private fun ImuMonitorCard(left: SideTelemetry, right: SideTelemetry) {
     val style = LocalHyperionStyle.current
+    val s = LocalAppStrings.current
     val useRight = right.connected && (right.hasImu || !left.hasImu)
     val imu = if (useRight) right.imu else left.imu
     val sourceLabel = when {
-        right.connected && right.hasImu -> "右手柄（实时）"
-        left.connected && left.hasImu -> "左手柄（实时）"
-        right.connected || left.connected -> "等待陀螺仪激活（自动重发 0x0C）"
-        else -> "未连接手柄"
+        right.connected && right.hasImu -> s.imuSourceRight
+        left.connected && left.hasImu -> s.imuSourceLeft
+        right.connected || left.connected -> s.imuSourceWaiting
+        else -> s.imuSourceDisconnected
     }
     val sourceColor = when {
         (right.connected && right.hasImu) || (left.connected && left.hasImu) -> style.success
@@ -310,8 +314,8 @@ private fun ImuMonitorCard(left: SideTelemetry, right: SideTelemetry) {
         else -> style.textSecondary
     }
     SectionCard(
-        title = "6 轴陀螺仪 & 加速度实时监视",
-        subtitle = "DSU 启用时会同步直通至 Dolphin / Citra / Switch 模拟器",
+        title = s.imuCardTitle,
+        subtitle = s.imuCardSubtitle,
     ) {
         val pillShape = RoundedCornerShape(if (style.isGlass) 10.dp else 2.dp)
         Box(
@@ -321,7 +325,7 @@ private fun ImuMonitorCard(left: SideTelemetry, right: SideTelemetry) {
                 .padding(horizontal = 9.dp, vertical = 4.dp),
         ) {
             Text(
-                text = "数据源：$sourceLabel",
+                text = "${s.imuSourcePrefix}$sourceLabel",
                 color = sourceColor,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,

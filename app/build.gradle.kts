@@ -14,8 +14,8 @@ android {
         applicationId = "com.hyperion3.android"
         minSdk = 31
         targetSdk = 35
-        versionCode = 3
-        versionName = "2.1.0"
+        versionCode = 4
+        versionName = "2.2.0"
     }
 
     val storeFilePath = System.getenv("SIGNING_STORE_FILE")?.takeIf { it.isNotBlank() }

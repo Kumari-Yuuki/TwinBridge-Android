@@ -54,16 +54,17 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeCfg by remember(repo) {
                 repo.state
-                    .map { Triple(it.config.uiTheme, it.config.colorMode, it.config.glassVariant) }
+                    .map { Triple(it.config.uiTheme, it.config.colorMode, it.config.glassVariant) to it.config.appLanguage }
                     .distinctUntilChanged()
             }.collectAsStateWithLifecycle(
                 initialValue = Triple(
                     repo.state.value.config.uiTheme,
                     repo.state.value.config.colorMode,
                     repo.state.value.config.glassVariant,
-                )
+                ) to repo.state.value.config.appLanguage
             )
-            val (uiTheme, colorMode, glassVariant) = themeCfg
+            val (visualTriple, appLanguage) = themeCfg
+            val (uiTheme, colorMode, glassVariant) = visualTriple
             val sysDark = isSystemInDarkTheme()
             val isDark = when (colorMode) {
                 ColorMode.DARK -> true
@@ -84,6 +85,7 @@ class MainActivity : ComponentActivity() {
                 uiTheme = uiTheme,
                 colorMode = colorMode,
                 glassVariant = glassVariant,
+                appLanguage = appLanguage,
             ) {
                 MainScreen(
                     repo = repo,
@@ -106,7 +108,9 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshPermissions()
-        BridgeRepository.get(this).refreshSystemStatus()
+        val repo = BridgeRepository.get(this)
+        repo.syncLanguageFromSystemSettings()
+        repo.refreshSystemStatus()
     }
 
     private fun refreshPermissions() {

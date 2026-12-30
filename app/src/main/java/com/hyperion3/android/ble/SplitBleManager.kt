@@ -21,6 +21,7 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import com.hyperion3.android.i18n.AppLocaleHolder
 import com.hyperion3.android.protocol.HdRumble2
 import com.hyperion3.android.protocol.Jc2Parser
 import com.hyperion3.android.protocol.Jc2Uuid
@@ -137,13 +138,13 @@ class SplitBleManager(
             if (intent?.action != BluetoothAdapter.ACTION_STATE_CHANGED) return
             when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
                 BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> {
-                    onLog("[BLE] 检测到系统蓝牙关闭，正在清理会话...")
+                    onLog(AppLocaleHolder.currentStrings().logBleOffCleaning)
                     stopScan()
                     disconnectAll()
                 }
                 BluetoothAdapter.STATE_ON -> {
                     if (running) {
-                        onLog("[BLE] 系统蓝牙已重新开启，恢复扫描...")
+                        onLog(AppLocaleHolder.currentStrings().logBleOnRescan)
                     }
                 }
             }
@@ -154,7 +155,7 @@ class SplitBleManager(
         if (running) return
         running = true
         registerBtStateReceiver()
-        onLog("[BLE] 启动扫描与自动连接服务...")
+        onLog(AppLocaleHolder.currentStrings().logBleStartScan)
         managerJob = scope.launch { runLoop() }
         watchdogJob = scope.launch { runWatchdogLoop() }
     }
@@ -169,7 +170,7 @@ class SplitBleManager(
         scope.coroutineContext.cancelChildren()
         stopScan()
         disconnectAll()
-        onLog("[BLE] 服务已停止")
+        onLog(AppLocaleHolder.currentStrings().logBleStopped)
     }
 
     fun isRunning(): Boolean = running
@@ -209,29 +210,31 @@ class SplitBleManager(
     }
 
     fun sendRumbleTest(kind: String) {
+        val s = AppLocaleHolder.currentStrings()
         when (kind) {
-            "left" -> sendPulse("L", HdRumble2.buildLeftPulse(), "左手柄 HD 震动脉冲")
-            "right" -> sendPulse("R", HdRumble2.buildRightPulse(), "右手柄 HD 震动脉冲")
+            "left" -> sendPulse("L", HdRumble2.buildLeftPulse(), s.logBlePulseLeft)
+            "right" -> sendPulse("R", HdRumble2.buildRightPulse(), s.logBlePulseRight)
             "click" -> {
                 val click = HdRumble2.buildClickCue()
                 sendRumbleFrame("L", click)
                 sendRumbleFrame("R", click)
-                onLog("已发送双侧 LRA 清脆触觉点击")
+                onLog(s.logBlePulseClick)
             }
             else -> {
                 sendPulse("L", HdRumble2.buildLeftPulse(), null)
-                sendPulse("R", HdRumble2.buildRightPulse(), "双侧立体声 HD 震动测试")
+                sendPulse("R", HdRumble2.buildRightPulse(), s.logBlePulseStereo)
             }
         }
     }
 
     private fun sendPulse(side: String, frame: ByteArray, label: String?) {
         scope.launch {
+            val s = AppLocaleHolder.currentStrings()
             if (!sendRumbleFrame(side, frame)) {
-                if (label != null) onLog("[$side] 未连接，无法发送震动")
+                if (label != null) onLog("[$side${s.logBlePulseDisconnectedSuffix}")
                 return@launch
             }
-            if (label != null) onLog("已发送$label")
+            if (label != null) onLog("${s.logBlePulseSentPrefix}$label")
             delay(280)
             sendRumbleFrame(side, HdRumble2.buildNeutralFrame())
         }
@@ -258,7 +261,7 @@ class SplitBleManager(
                 if (SystemClock.elapsedRealtime() < (cooldownUntilMs[side] ?: 0L)) return
                 if (!pendingDevices.containsKey(side)) {
                     pendingDevices[side] = result.device
-                    onLog("[BLE] 发现手柄 [$side]: ${result.device.address}")
+                    onLog("${AppLocaleHolder.currentStrings().logBleFoundPrefix}[$side]: ${result.device.address}")
                 }
             }
         }
@@ -274,7 +277,7 @@ class SplitBleManager(
             scanner.startScan(filters, settings, cb)
             activeScanCallback = cb
         } catch (t: Throwable) {
-            onLog("[BLE] 扫描启动失败: ${t.message}")
+            onLog("${AppLocaleHolder.currentStrings().logBleScanFailedPrefix}${t.message}")
         }
     }
 
@@ -293,7 +296,7 @@ class SplitBleManager(
             val adapter = bluetoothAdapter
             if (adapter == null || !adapter.isEnabled) {
                 if (!loggedBtOff) {
-                    onLog("[BLE] 手机蓝牙未开启，等待开启后自动扫描...")
+                    onLog(AppLocaleHolder.currentStrings().logBleWaitPowerOn)
                     loggedBtOff = true
                 }
                 stopScan()
@@ -394,9 +397,10 @@ class SplitBleManager(
         sideAddress[side] = device.address
         sideProtocol[side] = ""
         publishStatus(side)
-        onLog("[$side] 正在连接 ${device.address} ...")
+        val s = AppLocaleHolder.currentStrings()
+        onLog("[$side] ${s.logBleConnectingPrefix}${device.address} ...")
         if (device.bondState != BluetoothDevice.BOND_NONE) {
-            onLog("[$side] 提示：设备在系统蓝牙中存在配对记录，若官方 Joy-Con 2 拒绝加密握手导致断开，请在系统蓝牙中取消配对")
+            onLog("[$side]${s.logBleBondHintSuffix}")
         }
 
         val uuids = Jc2Uuid.forSide(side)
@@ -413,7 +417,7 @@ class SplitBleManager(
 
         fun ensureConnected(stage: String) {
             if (!linkAlive.get()) {
-                throw RuntimeException("$stage 时 BLE 已断开 (status=${lastDisconnectStatus.get()})")
+                throw RuntimeException(AppLocaleHolder.currentStrings().logBleStageDisconnected(stage, lastDisconnectStatus.get()))
             }
         }
 
@@ -450,7 +454,7 @@ class SplitBleManager(
                     }
                     if (established.compareAndSet(true, false) && gattBySide[side] === g) {
                         cleanupSideState(side, g)
-                        onLog("[$side] BLE 已断开 (status=$status, ${device.address})，等待重连...")
+                        onLog(AppLocaleHolder.currentStrings().logBleDisconnected(side, status, device.address))
                     } else {
                         try {
                             g.close()
@@ -718,21 +722,21 @@ class SplitBleManager(
         try {
             gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
             val isConn = withTimeoutOrNull(12_000L) { connectedDef.await() } ?: false
-            if (!isConn) throw RuntimeException("BLE 连接超时或已断开 (status=${lastDisconnectStatus.get()})")
+            if (!isConn) throw RuntimeException("${AppLocaleHolder.currentStrings().logBleTimeoutOrDisconnect} (status=${lastDisconnectStatus.get()})")
 
             delay(250)
-            ensureConnected("连接后准备")
+            ensureConnected(AppLocaleHolder.currentStrings().logBleStagePrep)
 
             if (!gatt.discoverServices()) {
-                throw RuntimeException("发起 GATT 服务发现失败")
+                throw RuntimeException(AppLocaleHolder.currentStrings().logBleStageDiscoverStartFailed)
             }
             val hasServices = withTimeoutOrNull(8_000L) { servicesDef.await() } ?: false
-            ensureConnected("服务发现")
-            if (!hasServices) throw RuntimeException("GATT 服务发现失败")
+            ensureConnected(AppLocaleHolder.currentStrings().logBleStageDiscover)
+            if (!hasServices) throw RuntimeException(AppLocaleHolder.currentStrings().logBleStageDiscoverFailed)
 
             gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
             awaitGattOp(800L) { it.requestMtu(128) }
-            ensureConnected("MTU 协商")
+            ensureConnected(AppLocaleHolder.currentStrings().logBleStageMtu)
 
             var subscribedResp1 = false
             var subscribedReport05 = false
@@ -740,7 +744,7 @@ class SplitBleManager(
             // Stage A: Official Switch 2 Joy-Con 2 (Report 0x05 on 0x000A + commands on 0x0014 with ACK/retry)
             val hasReport05Char = findChar(gatt, Jc2Uuid.REPORT_05_UUID) != null
             if (hasReport05Char) {
-                ensureConnected("Stage A 订阅命令响应")
+                ensureConnected(AppLocaleHolder.currentStrings().logBleStageASubscribe)
                 if (findChar(gatt, Jc2Uuid.CMD_RESP_1_UUID) != null) {
                     subscribedResp1 = subscribeChar(Jc2Uuid.CMD_RESP_1_UUID)
                 }
@@ -749,7 +753,7 @@ class SplitBleManager(
                 if (findChar(gatt, Jc2Uuid.CMD_WRITE_UUID) != null) {
                     val cmds = Jc2Parser.buildOfficialCmd14InitCommands()
                     for ((idx, cmdPkt) in cmds.withIndex()) {
-                        ensureConnected("Stage A 发送初始化命令")
+                        ensureConnected(AppLocaleHolder.currentStrings().logBleStageACmd)
                         val ft = if (idx == 0) 550L else if (resp1Seen.get()) 900L else 200L
                         sendCmd14WithAck(cmdPkt, firstTimeoutMs = ft, retryTimeoutMs = 900L, maxRejectRetries = 2)
                     }
@@ -759,7 +763,7 @@ class SplitBleManager(
                 while (running && linkAlive.get() && !report05Seen.get() && SystemClock.elapsedRealtime() < waitEnd) {
                     delay(50)
                 }
-                ensureConnected("Stage A 等待 Report 0x05")
+                ensureConnected(AppLocaleHolder.currentStrings().logBleStageAWait05)
             }
 
             // Stage B: Fallback to third-party Report 0x07/0x08 (0x000E + 0x0016)
@@ -767,8 +771,8 @@ class SplitBleManager(
                 if (subscribedReport05) {
                     runCatching { unsubscribeChar(Jc2Uuid.REPORT_05_UUID) }
                 }
-                ensureConnected("Stage B 回退初始化")
-                onLog("[$side] 未收到 Report 0x05，回退至 Report 0x07·0x08 协议...")
+                ensureConnected(AppLocaleHolder.currentStrings().logBleStageBFallbackInit)
+                onLog("[$side]${AppLocaleHolder.currentStrings().logBleFallbackMsgSuffix}")
 
                 writeCharChecked(Jc2Uuid.INIT_CHAR_UUID, byteArrayOf(0x01, 0x00), withResponse = true)
 
@@ -780,22 +784,22 @@ class SplitBleManager(
                 subscribeChar(Jc2Uuid.OTHER_NOTIFY_2_UUID)
 
                 for (cmdPkt in Jc2Parser.buildSwitch2InitCommands()) {
-                    ensureConnected("Stage B 发送初始化命令")
+                    ensureConnected(AppLocaleHolder.currentStrings().logBleStageBCmd)
                     writeCharChecked(uuids.vibCmd, cmdPkt, withResponse = false)
                     delay(60)
                 }
 
-                val reportCh = findChar(gatt, uuids.report) ?: throw RuntimeException("未找到输入报告特征")
+                val reportCh = findChar(gatt, uuids.report) ?: throw RuntimeException(AppLocaleHolder.currentStrings().logBleReportCharMissing)
                 val rateDesc = reportCh.getDescriptor(Jc2Uuid.RATE_DESC_UUID)
                 if (rateDesc != null) {
                     writeDescChecked(rateDesc, byteArrayOf(0x85.toByte(), 0x00))
                 }
 
                 if (!subscribeChar(uuids.report)) {
-                    ensureConnected("Stage B 订阅输入报告")
-                    throw RuntimeException("订阅输入报告失败")
+                    ensureConnected(AppLocaleHolder.currentStrings().logBleStageBSubscribe)
+                    throw RuntimeException(AppLocaleHolder.currentStrings().logBleSubscribeFailed)
                 }
-                ensureConnected("Stage B 完成")
+                ensureConnected(AppLocaleHolder.currentStrings().logBleStageBComplete)
             }
 
             val isReport05 = report05Seen.get()
@@ -833,11 +837,12 @@ class SplitBleManager(
             hzWindowBaseCount[side] = 0
             hzWindowStartMs[side] = SystemClock.elapsedRealtime()
             sideHz[side] = 0f
-            val modeLabel = if (isReport05) "官方 Joy-Con 2 · 0x05" else "第三方兼容 · 0x07/0x08"
+            val curS = AppLocaleHolder.currentStrings()
+            val modeLabel = if (isReport05) curS.protocolOfficial05 else curS.protocolCompatible0708
             sideProtocol[side] = modeLabel
             established.set(true)
             publishStatus(side)
-            onLog("[$side] 连接成功！模式：$modeLabel (${device.address})")
+            onLog(curS.logBleConnected(side, modeLabel, device.address))
 
             if (isReport05) {
                 scope.launch {
@@ -862,7 +867,7 @@ class SplitBleManager(
             established.set(false)
             cooldownUntilMs[side] = SystemClock.elapsedRealtime() + 2000L
             cleanupSideState(side, gatt)
-            onLog("[$side] 连接失败: ${t.message}")
+            onLog("[$side] ${AppLocaleHolder.currentStrings().logBleConnectFailedPrefix}${t.message}")
         }
     }
 
@@ -942,7 +947,7 @@ class SplitBleManager(
         if (!session.isReport05 || !session.linkAlive.get() || sessionBySide[side] !== session) return false
         val ch = findSessionChar(session.gatt, Jc2Uuid.CMD_WRITE_UUID) ?: return false
 
-        onLog("[$side] 检测到官方 Joy-Con 2 体感 IMU 未激活，正在重新下发 0x0C (0x37) 使能指令...")
+        onLog("[$side]${AppLocaleHolder.currentStrings().logBleImuReenableSuffix}")
         return session.gattSerializeMutex.withLock {
             if (!session.linkAlive.get() || sessionBySide[side] !== session) return@withLock false
             session.maintenanceBusy.set(true)

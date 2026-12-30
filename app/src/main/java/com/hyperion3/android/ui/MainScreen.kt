@@ -28,10 +28,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.util.Locale
 import com.hyperion3.android.model.AppConfig
+import com.hyperion3.android.model.AppLanguage
 import com.hyperion3.android.model.BridgeUiState
 import com.hyperion3.android.model.ColorMode
 import com.hyperion3.android.model.LiveTelemetryState
@@ -103,6 +106,8 @@ fun MainScreenContent(
     initialTab: Int = 0,
 ) {
     val style = LocalHyperionStyle.current
+    val configuration = LocalConfiguration.current
+    val activeLocale = if (configuration.locales.isEmpty) Locale.getDefault() else configuration.locales[0]
     val destinations = NavDestination.entries
     var selectedTab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab) }
 
@@ -155,6 +160,11 @@ fun MainScreenContent(
                             onToggleDarkLight = {
                                 val nextMode = if (style.isDark) ColorMode.LIGHT else ColorMode.DARK
                                 onUpdateConfig { copy(colorMode = nextMode) }
+                            },
+                            onToggleLanguage = {
+                                val cur = uiState.config.appLanguage.resolve(activeLocale)
+                                val nextLang = if (cur == AppLanguage.ZH) AppLanguage.EN else AppLanguage.ZH
+                                onUpdateConfig { copy(appLanguage = nextLang) }
                             },
                         )
 
@@ -210,6 +220,7 @@ fun MainScreenContent(
                                         onSelectTheme = { t -> onUpdateConfig { copy(uiTheme = t) } },
                                         onSelectColorMode = { m -> onUpdateConfig { copy(colorMode = m) } },
                                         onSelectGlassVariant = { v -> onUpdateConfig { copy(glassVariant = v) } },
+                                        onSelectLanguage = { l -> onUpdateConfig { copy(appLanguage = l) } },
                                     )
                                     NavDestination.DIAGNOSTICS -> DiagnosticsScreen(
                                         uiState = uiState,

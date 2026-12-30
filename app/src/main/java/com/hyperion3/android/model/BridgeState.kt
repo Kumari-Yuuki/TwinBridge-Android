@@ -2,6 +2,19 @@ package com.hyperion3.android.model
 
 import com.hyperion3.android.protocol.ImuRaw
 import com.hyperion3.android.shizuku.ShizukuStatus
+import java.util.Locale
+
+enum class AppLanguage {
+    SYSTEM,
+    ZH,
+    EN;
+
+    fun resolve(systemLocale: Locale = Locale.getDefault()): AppLanguage = when (this) {
+        SYSTEM -> if (systemLocale.language.equals("zh", ignoreCase = true)) ZH else EN
+        ZH -> ZH
+        EN -> EN
+    }
+}
 
 enum class UiTheme(val shortLabel: String, val fullLabel: String) {
     LIQUID_GLASS("液态玻璃", "Apple 液态玻璃"),
@@ -61,6 +74,7 @@ data class AppConfig(
     val uiTheme: UiTheme = UiTheme.LIQUID_GLASS,
     val colorMode: ColorMode = ColorMode.DARK,
     val glassVariant: GlassVariant = GlassVariant.CLEAR,
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM,
 )
 
 data class BridgeUiState(

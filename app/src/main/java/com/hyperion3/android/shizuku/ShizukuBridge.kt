@@ -6,10 +6,19 @@ import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.IBinder
 import com.hyperion3.android.BuildConfig
+import com.hyperion3.android.i18n.AppLocaleHolder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import rikka.shizuku.Shizuku
+
+enum class ShizukuState {
+    NOT_INSTALLED,
+    NOT_RUNNING,
+    PERMISSION_REQUIRED,
+    BINDING,
+    BOUND,
+}
 
 data class ShizukuStatus(
     val installed: Boolean = false,
@@ -18,6 +27,7 @@ data class ShizukuStatus(
     val serviceBound: Boolean = false,
     val uid: Int = -1,
     val summary: String = "未检测到 Shizuku",
+    val state: ShizukuState = ShizukuState.NOT_INSTALLED,
 )
 
 class ShizukuBridge(
@@ -59,14 +69,14 @@ class ShizukuBridge(
             } catch (_: Throwable) {
                 false
             }
-            onLog("[Shizuku] 注入服务已连接 (UID=$uid, ready=$ok)")
+            onLog(AppLocaleHolder.currentStrings().logShizukuConnected(uid, ok))
             refreshStatus()
             onServiceBoundChanged(true)
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
             injector = null
-            onLog("[Shizuku] 注入服务已断开")
+            onLog(AppLocaleHolder.currentStrings().logShizukuDisconnected)
             refreshStatus()
             onServiceBoundChanged(false)
         }
@@ -88,7 +98,7 @@ class ShizukuBridge(
     private val permissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
         if (requestCode == REQ_CODE) {
             val granted = grantResult == PackageManager.PERMISSION_GRANTED
-            onLog("[Shizuku] 授权结果: ${if (granted) "已允许" else "已拒绝"}")
+            onLog(AppLocaleHolder.currentStrings().logShizukuPermissionResult(granted))
             refreshStatus()
             if (granted) bindService()
         }
@@ -149,14 +159,15 @@ class ShizukuBridge(
         } else {
             -1
         }
-        val summary = when {
-            !installed -> "未安装 Shizuku（建议安装后免 Root 激活触屏/手柄映射）"
-            !running -> "Shizuku 未运行（请在 Shizuku App 内通过无线调试启动）"
-            !granted -> "Shizuku 运行中，等待授权给本应用"
-            !bound -> "已授权 Shizuku，正在绑定低延迟输入服务..."
-            else -> "Shizuku 已激活并绑定输入注入服务 (UID=$uid)"
+        val state = when {
+            !installed -> ShizukuState.NOT_INSTALLED
+            !running -> ShizukuState.NOT_RUNNING
+            !granted -> ShizukuState.PERMISSION_REQUIRED
+            !bound -> ShizukuState.BINDING
+            else -> ShizukuState.BOUND
         }
-        val s = ShizukuStatus(installed, running, granted, bound, uid, summary)
+        val base = ShizukuStatus(installed, running, granted, bound, uid, "", state)
+        val s = base.copy(summary = AppLocaleHolder.currentStrings().shizukuSummary(base))
         _status.value = s
         return s
     }
@@ -164,14 +175,14 @@ class ShizukuBridge(
     fun requestPermissionOrBind() {
         val s = refreshStatus()
         if (!s.running) {
-            onLog("[Shizuku] 请先打开 Shizuku 并通过无线调试启动服务")
+            onLog(AppLocaleHolder.currentStrings().logShizukuStartFirst)
             return
         }
         if (!s.permissionGranted) {
             try {
                 Shizuku.requestPermission(REQ_CODE)
             } catch (t: Throwable) {
-                onLog("[Shizuku] 请求权限失败: ${t.message}")
+                onLog(AppLocaleHolder.currentStrings().logShizukuRequestFailed(t.message))
             }
         } else if (!s.serviceBound) {
             bindService()
@@ -184,7 +195,7 @@ class ShizukuBridge(
             if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) return
             Shizuku.bindUserService(userServiceArgs, userServiceConnection)
         } catch (t: Throwable) {
-            onLog("[Shizuku] 绑定 UserService 失败: ${t.message}")
+            onLog(AppLocaleHolder.currentStrings().logShizukuBindFailed(t.message))
         }
     }
 

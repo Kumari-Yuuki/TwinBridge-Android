@@ -52,15 +52,20 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hyperion3.android.i18n.LocalAppStrings
+import com.hyperion3.android.i18n.stringsFor
+import com.hyperion3.android.model.AppLanguage
 import com.hyperion3.android.model.ColorMode
 import com.hyperion3.android.model.GlassVariant
 import com.hyperion3.android.model.UiTheme
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -422,12 +427,16 @@ fun HyperionTheme(
     uiTheme: UiTheme = UiTheme.LIQUID_GLASS,
     colorMode: ColorMode = ColorMode.DARK,
     glassVariant: GlassVariant = GlassVariant.CLEAR,
+    appLanguage: AppLanguage = AppLanguage.SYSTEM,
     content: @Composable () -> Unit,
 ) {
     val sysDark = isSystemInDarkTheme()
     val raw = remember(uiTheme, colorMode, glassVariant, sysDark) {
         resolveHyperionStyle(uiTheme, colorMode, glassVariant, sysDark)
     }
+    val configuration = LocalConfiguration.current
+    val activeLocale = if (configuration.locales.isEmpty) Locale.getDefault() else configuration.locales[0]
+    val appStrings = remember(appLanguage, activeLocale) { stringsFor(appLanguage, activeLocale) }
 
     val animatedStyle = raw.copy(
         bgRoot = animateStyleToken(raw.bgRoot),
@@ -469,7 +478,10 @@ fun HyperionTheme(
         )
     }
 
-    CompositionLocalProvider(LocalHyperionStyle provides animatedStyle) {
+    CompositionLocalProvider(
+        LocalHyperionStyle provides animatedStyle,
+        LocalAppStrings provides appStrings,
+    ) {
         MaterialTheme(
             colorScheme = scheme,
             content = content,
@@ -864,12 +876,13 @@ fun ThemeSwitcherPill(
     onSelect: (UiTheme) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val s = LocalAppStrings.current
     GlidingSegmentedControl(
         options = UiTheme.entries,
         selected = current,
-        labelOf = { it.shortLabel },
+        labelOf = { s.themeShortLabel(it) },
         onSelect = onSelect,
-        modifier = modifier.width(156.dp),
+        modifier = modifier.width(136.dp),
         compact = true,
     )
 }

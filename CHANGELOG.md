@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.2.0
+### Localization & Android 13–16 Integration
+- **Full bilingual UI & service localization (简体中文 / English)**: Added zero-restart in-memory bilingual string catalog (`AppStrings.kt`, `ZhStrings` / `EnStrings`, `AppLocaleHolder`) covering all 5 screens, navigation chrome, `SponsorDialog`, foreground service notification, Shizuku status enum (`ShizukuState`), BLE/DSU/overlay logs, and profile labels.
+- **Live language switcher**: Added 1-tap `Icons.Rounded.Translate` quick toggle in the top header banner alongside the Light/Dark toggle, plus a dedicated 3-way **App Language** segmented card (`Follow System | 简体中文 | English`, using native endonyms without country flags) in the Appearance tab.
+- **Android 13–16 system & per-app language integration**: Added `res/xml/locales_config.xml` (`zh-CN`, `en`), registered `android:localeConfig="@xml/locales_config"` and `locale|layoutDirection` in `AndroidManifest.xml`, added loop-free bidirectional `LocaleManager` sync (`AppLocaleHolder`, `BridgeRepository`, `MainActivity.onResume()`), and made `HyperionTheme`, `MainScreen`, and `AppearanceScreen` react live to `LocalConfiguration.current.locales[0]`.
+- **Tests & previews**: Expanded `TwinBridgeCoreTest` to 17 passing unit tests (`appLanguageResolutionAndStringsAreComplete`) and added English Compose previews (`PreviewFoldedEnglishAppearanceLight`, `PreviewUnfoldedEnglishSteamDark`).
+
 ## v2.1.0
 ### UI / UX Parity & Fixes
 - **Power Info battery & charging fix**: Corrected `Jc2Parser.decodePowerByte` to scale `0..8` levels (full batteries no longer report `89%`) and detect external power via `bit 0` (`(power and 0x03) != 0`).
