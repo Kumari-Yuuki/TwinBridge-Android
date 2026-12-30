@@ -42,7 +42,7 @@ bridging them to a kernel-level virtual **Xbox Wireless Controller (`/dev/uhid`)
 - **HD Rumble 2 & Precision Stick Calibration**
   - Supports GATT `0x0012` 3-subframe high/low-frequency modulation tests and crisp LRA haptic cues; 2D circular radial deadzone, `phys_travel` scaling, and Gamma curve tuning (protected against rim-shrinkage lockup).
 - **Dual Design Languages & Foldable Adaptive UI**
-  - Dedicated **Appearance / Skin** tab switches live between **Apple Liquid Glass** (WWDC25 / iOS 26 hierarchy: floating glass navigation chrome + calm frosted inset cards, no glass-on-glass glare) and **Steam Classic** (Big Picture high-contrast docked chrome).
+  - Dedicated **Appearance / Skin** tab switches live between **Apple Liquid Glass** (WWDC25 / iOS 26 hierarchy: floating glass navigation chrome + calm frosted inset cards, no glass-on-glass glare) and **Steam Classic** (right-angled desktop-settings chrome with gliding accent rail).
   - Full **Light / Dark / System** polarity and **Clear / Tinted** glass material variants synced with Android system bar icons.
   - **Foldable-ready** (e.g., vivo X Fold 5): floating bottom pill bar on folded screens, floating left rail on `>= 600dp` unfolded widths (expanded full labels at `>= 820dp`).
 - **60fps Leaf-Isolated Telemetry Rendering**
@@ -84,7 +84,7 @@ bridging them to a kernel-level virtual **Xbox Wireless Controller (`/dev/uhid`)
     </td>
     <td align="center" width="50%">
       <img src="https://cdn.jsdelivr.net/gh/Kumari-Yuuki/TwinBridge-Android@main/docs/assets/preview_unfolded_steam.webp" alt="Unfolded Steam Classic Dark" width="400" /><br />
-      <sub><b>Unfolded Foldable</b> · Steam Classic (Docked Rail)</sub>
+      <sub><b>Unfolded Foldable</b> · Steam Classic (Right-Angled Docked Rail)</sub>
     </td>
   </tr>
 </table>

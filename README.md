@@ -42,7 +42,7 @@
 - **HD 震动 2 与精密摇杆校准**
   - 支持 GATT `0x0012` 3 子帧高频/低频独立调制测试及清脆 LRA 触觉点击；支持 2D 圆形径向死区、`phys_travel` 物理行程标定与 Gamma 响应曲线调节（含防回弹行程锁死保护）。
 - **双设计语言 & 折叠屏自适应 UI**
-  - 独立「**外观与皮肤**」分页，随时无缝切换 **Apple 液态玻璃**（WWDC25 / iOS 26 分层规范：悬浮玻璃导航 + 柔雾分组卡片，告别多层叠玻璃眩光）与 **Steam 经典**（Big Picture 高对比停靠布局）。
+  - 独立「**外观与皮肤**」分页，随时无缝切换 **Apple 液态玻璃**（WWDC25 / iOS 26 分层规范：悬浮玻璃导航 + 柔雾分组卡片，告别多层叠玻璃眩光）与 **Steam 经典**（客户端设置风格：停靠式直角侧栏与高对比锐利卡片）。
   - 完整支持 **浅色 / 深色 / 跟随系统** 以及 **通透 (Clear) / 柔和对比 (Tinted)** 材质档位，并同步系统状态栏明暗极性。
   - **折叠屏优化**（如 vivo X Fold 5）：外屏窄屏使用底部悬浮胶囊导航，展开宽屏（`>= 600dp`）自动切换为左侧悬浮侧栏（`>= 820dp` 展开完整侧栏标签）。
 - **丝滑流畅的高频渲染架构**
@@ -84,7 +84,7 @@
     </td>
     <td align="center" width="50%">
       <img src="https://cdn.jsdelivr.net/gh/Kumari-Yuuki/TwinBridge-Android@main/docs/assets/preview_unfolded_steam.webp" alt="内屏展开态 · Steam 经典" width="400" /><br />
-      <sub><b>折叠屏展开态</b> · Steam 经典风格（深色停靠侧栏）</sub>
+      <sub><b>折叠屏展开态</b> · Steam 经典风格（深色直角化停靠侧栏）</sub>
     </td>
   </tr>
 </table>
